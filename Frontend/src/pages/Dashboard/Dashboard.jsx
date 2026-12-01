@@ -198,9 +198,6 @@ export default function Dashboard() {
   const [transactions, setTransactions] =
     useState([]);
 
-  const [applications, setApplications] =
-    useState([]);
-
   const [loading, setLoading] =
     useState(true);
 
@@ -312,21 +309,12 @@ export default function Dashboard() {
               : []
           );
 
-          setApplications(
-            Array.isArray(
-              data?.applications
-            )
-              ? data.applications
-              : []
-          );
-
           return;
         }
 
         const [
           loansResult,
           transactionsResult,
-          applicationsResult,
         ] = await Promise.all([
           supabase
             .from("loans")
@@ -361,28 +349,7 @@ export default function Dashboard() {
               }
             )
             .limit(50),
-
-          supabase
-            .from(
-              "loan_applications"
-            )
-            .select("*")
-            .eq(
-              "status",
-              "PENDING"
-            )
-            .order(
-              "created_at",
-              {
-                ascending: false,
-              }
-            ),
         ]);
-
-        console.log(
-          "PENDING APPLICATION QUERY RESULT:",
-          applicationsResult
-        );
 
         if (loansResult.error) {
           throw loansResult.error;
@@ -394,23 +361,12 @@ export default function Dashboard() {
           throw transactionsResult.error;
         }
 
-        if (
-          applicationsResult.error
-        ) {
-          throw applicationsResult.error;
-        }
-
         setLoans(
           loansResult.data || []
         );
 
         setTransactions(
           transactionsResult.data ||
-            []
-        );
-
-        setApplications(
-          applicationsResult.data ||
             []
         );
 
@@ -514,18 +470,6 @@ export default function Dashboard() {
             schema: "public",
             table:
               "loan_transactions",
-          },
-          () => {
-            loadDashboard();
-          }
-        )
-        .on(
-          "postgres_changes",
-          {
-            event: "*",
-            schema: "public",
-            table:
-              "loan_applications",
           },
           () => {
             loadDashboard();
@@ -834,181 +778,6 @@ export default function Dashboard() {
               <PaymentsIcon />
             }
           />
-        </Box>
-
-        <Box
-          sx={{
-            display: "flex",
-            minWidth: 0,
-            gridColumn: {
-              xs: "auto",
-              sm: "auto",
-              md: "4",
-            },
-            gridRow: {
-              xs: "auto",
-              sm: "auto",
-              md: "1 / span 2",
-            },
-          }}
-        >
-          <Card
-            elevation={2}
-            sx={{
-              borderRadius: 3,
-              width: "100%",
-              height: "100%",
-              display: "flex",
-              flexDirection:
-                "column",
-            }}
-          >
-            <CardContent
-              sx={{
-                flex: 1,
-                display: "flex",
-                flexDirection:
-                  "column",
-                minHeight: 0,
-              }}
-            >
-              <Stack
-                direction="row"
-                justifyContent="space-between"
-                alignItems="center"
-                sx={{ mb: 2 }}
-              >
-                <Box>
-                  <Typography
-                    variant="h6"
-                    fontWeight={700}
-                  >
-                    Pending Applications
-                  </Typography>
-
-                  <Typography
-                    variant="body2"
-                    color="text.secondary"
-                  >
-                    Applications awaiting review
-                  </Typography>
-                </Box>
-
-                <Chip
-                  label={
-                    applications.length
-                  }
-                  color="warning"
-                />
-              </Stack>
-
-              <Divider
-                sx={{ mb: 2 }}
-              />
-
-              {applications.length ===
-              0 ? (
-                <Box
-                  sx={{
-                    flex: 1,
-                    display: "flex",
-                    alignItems:
-                      "center",
-                    justifyContent:
-                      "center",
-                    textAlign:
-                      "center",
-                    py: 3,
-                  }}
-                >
-                  <Typography color="text.secondary">
-                    No pending applications.
-                  </Typography>
-                </Box>
-              ) : (
-                <Stack
-                  spacing={1.5}
-                  sx={{
-                    flex: 1,
-                    overflowY:
-                      "auto",
-                    minHeight: 0,
-                  }}
-                >
-                  {applications
-                    .slice(0, 6)
-                    .map(
-                      (
-                        application
-                      ) => (
-                        <Paper
-                          key={
-                            application.id
-                          }
-                          variant="outlined"
-                          sx={{
-                            p: 1.5,
-                            cursor:
-                              "pointer",
-                            transition:
-                              "all 0.2s ease",
-                            "&:hover":
-                              {
-                                bgcolor:
-                                  "action.hover",
-                              },
-                          }}
-                          onClick={() =>
-                            navigate(
-                              `/applications/${application.id}`
-                            )
-                          }
-                        >
-                          <Typography fontWeight={700}>
-                            {application.application_number ||
-                              application.id?.slice(
-                                0,
-                                8
-                              )}
-                          </Typography>
-
-                          <Typography
-                            variant="body2"
-                            color="text.secondary"
-                          >
-                            {application.first_name ||
-                              application.full_name ||
-                              "Applicant"}
-                          </Typography>
-
-                          <Typography
-                            variant="caption"
-                            color="text.secondary"
-                          >
-                            {formatDate(
-                              application.created_at
-                            )}
-                          </Typography>
-                        </Paper>
-                      )
-                    )}
-                </Stack>
-              )}
-
-              <Button
-                fullWidth
-                sx={{ mt: 2 }}
-                variant="outlined"
-                onClick={() =>
-                  navigate(
-                    "/applications"
-                  )
-                }
-              >
-                Review Applications
-              </Button>
-            </CardContent>
-          </Card>
         </Box>
 
         <Box
