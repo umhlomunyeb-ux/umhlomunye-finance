@@ -57,7 +57,7 @@ export default function LoanForm({
   }, [open]);
 
   // ===========================================================
-  // SET VERIFIED CUSTOMER
+  // SET SELECTED CUSTOMER
   // ===========================================================
 
   useEffect(() => {
@@ -564,7 +564,7 @@ export default function LoanForm({
         )}
 
         {/* =====================================================
-            VERIFIED CUSTOMER
+            SELECTED CUSTOMER
         ====================================================== */}
 
         <Paper
