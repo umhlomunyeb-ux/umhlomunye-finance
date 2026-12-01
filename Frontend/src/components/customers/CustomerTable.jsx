@@ -15,6 +15,7 @@ import {
 import {
   blacklistCustomer,
   deactivateCustomer,
+  increaseCustomerCreditLimit,
   reactivateCustomer,
   unblacklistCustomer,
 } from "../../services/customerService";
