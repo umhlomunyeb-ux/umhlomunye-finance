@@ -222,68 +222,6 @@ export async function generateCustomerNumber() {
   ).padStart(6, "0")}`;
 }
 
-export async function customerExists(
-  idNumber
-) {
-  if (isOfflineMode) {
-    if (
-      !idNumber ||
-      !idNumber.trim()
-    ) {
-      return false;
-    }
-
-    const result =
-      await localRequest(
-        `/api/customers/exists?id_number=${encodeURIComponent(
-          idNumber.trim()
-        )}`
-      );
-
-    return Boolean(
-      result?.exists
-    );
-  }
-
-  const { data, error } = await supabase.rpc(
-    "customer_id_number_exists",
-    { p_id_number: idNumber.trim() }
-  );
-
-  if (error) throw error;
-  return Boolean(data);
-}
-
-export async function findCustomerByIdNumber(
-  idNumber
-) {
-  if (!idNumber || !idNumber.trim()) {
-    return null;
-  }
-
-  if (isOfflineMode) {
-    const result =
-      await localRequest(
-        `/api/customers/by-id-number?id_number=${encodeURIComponent(
-          idNumber.trim()
-        )}`
-      );
-
-    return result?.customer || null;
-  }
-
-  const { data, error } = await supabase.rpc(
-    "lookup_public_customer_by_id_number",
-    { p_id_number: idNumber.trim() }
-  );
-
-  if (error) throw error;
-  const customer = Array.isArray(data) ? data[0] : data;
-  return customer
-    ? { ...customer, id: customer.customer_id, id_number: "*************" }
-    : null;
-}
-
 export async function deactivateCustomer(
   id
 ) {
@@ -386,68 +324,6 @@ export async function reactivateCustomer(
   if (error) throw error;
 
   return data;
-}
-
-export async function findCustomerByDetails({
-  idNumber,
-  cellphone,
-}) {
-  if (isOfflineMode) {
-    const params =
-      new URLSearchParams();
-
-    if (
-      idNumber &&
-      idNumber.trim()
-    ) {
-      params.set(
-        "id_number",
-        idNumber.trim()
-      );
-    }
-
-    if (
-      cellphone &&
-      cellphone.trim()
-    ) {
-      params.set(
-        "cellphone",
-        cellphone.trim()
-      );
-    }
-
-    const result =
-      await localRequest(
-        `/api/customers/by-details?${params.toString()}`
-      );
-
-    return result?.customer || null;
-  }
-
-  if (idNumber && idNumber.trim()) {
-    const data = await findCustomerByIdNumber(idNumber);
-    if (data) return data;
-  }
-
-  if (cellphone && cellphone.trim()) {
-    const { data, error } =
-      await supabase
-        .from("customers")
-        .select("*")
-        .eq(
-          "cellphone",
-          cellphone.trim()
-        )
-        .maybeSingle();
-
-    if (error) throw error;
-
-    if (data) {
-      return data;
-    }
-  }
-
-  return null;
 }
 
 export async function getCustomerById(
