@@ -22,7 +22,6 @@ import {
   getCustomerById,
 } from "../../services/customerService";
 
-import { parseSouthAfricanId } from "../../utils/saIdValidator";
 
 export default function CustomerProfile() {
   const { id } = useParams();
@@ -78,22 +77,7 @@ export default function CustomerProfile() {
 
   function handleChange(e) {
     const { name, value } = e.target;
-    let updatedCustomer = { ...customer, [name]: value };
-
-    if (name === "id_number" && value.length === 13) {
-      const result = parseSouthAfricanId(value);
-
-      if (result.valid) {
-        updatedCustomer.date_of_birth = result.birthDate;
-        updatedCustomer.gender = result.gender;
-      } else {
-        toast.error(result.message);
-        updatedCustomer.date_of_birth = "";
-        updatedCustomer.gender = "";
-      }
-    }
-
-    setCustomer(updatedCustomer);
+    setCustomer((previous) => ({ ...previous, [name]: value }));
   }
 
   async function handleSave() {
@@ -110,6 +94,10 @@ export default function CustomerProfile() {
       }
       if (!customer.cellphone?.trim()) {
         toast.error("Cellphone is required.");
+        return;
+      }
+      if (!customer.email?.trim()) {
+        toast.error("Email address is required.");
         return;
       }
 
@@ -272,15 +260,21 @@ export default function CustomerProfile() {
             <TextField
               fullWidth
               label="Date of Birth"
+              name="date_of_birth"
+              type="date"
               value={customer.date_of_birth || ""}
-              InputProps={{ readOnly: true }}
+              onChange={handleChange}
+              disabled={!editing}
+              InputLabelProps={{ shrink: true }}
               sx={{ mb: 2 }}
             />
             <TextField
               fullWidth
               label="Gender"
+              name="gender"
               value={customer.gender || ""}
-              InputProps={{ readOnly: true }}
+              onChange={handleChange}
+              disabled={!editing}
             />
           </Paper>
         </Grid>
