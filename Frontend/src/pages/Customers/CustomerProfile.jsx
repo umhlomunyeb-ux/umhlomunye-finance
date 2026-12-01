@@ -253,7 +253,7 @@ export default function CustomerProfile() {
               label="ID Number"
               name="id_number"
               type="password"
-              value="*************"
+              value={customer.id_number ? "*************" : "Not provided"}
               disabled
               sx={{ mb: 2 }}
             />
