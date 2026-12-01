@@ -150,7 +150,7 @@ export default function Loans() {
           <DialogTitle>New Customer</DialogTitle>
           <DialogContent>
             <Typography color="text.secondary" sx={{ mb: 2 }}>
-              Only first name and surname are required. ID verification is not part of loan recording.
+              First name, surname and email are required. ID number is optional and is not verified.
             </Typography>
             {customerError && <Alert severity="error" sx={{ mb: 2 }}>{customerError}</Alert>}
             <Stack spacing={2} sx={{ pt: 1 }}>
@@ -158,7 +158,7 @@ export default function Loans() {
               <TextField required fullWidth label="Surname" value={newCustomer.last_name} onChange={(event) => updateNewCustomer("last_name", event.target.value)} />
               <TextField fullWidth label="ID number (optional)" value={newCustomer.id_number} onChange={(event) => updateNewCustomer("id_number", event.target.value)} />
               <TextField fullWidth label="Cellphone (optional)" value={newCustomer.cellphone} onChange={(event) => updateNewCustomer("cellphone", event.target.value)} />
-              <TextField fullWidth type="email" label="Email (optional)" value={newCustomer.email} onChange={(event) => updateNewCustomer("email", event.target.value)} />
+              <TextField required fullWidth type="email" label="Email address" value={newCustomer.email} onChange={(event) => updateNewCustomer("email", event.target.value)} />
               <TextField fullWidth multiline minRows={2} label="Physical address (optional)" value={newCustomer.physical_address} onChange={(event) => updateNewCustomer("physical_address", event.target.value)} />
             </Stack>
           </DialogContent>
