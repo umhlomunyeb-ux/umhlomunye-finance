@@ -1,9 +1,4 @@
 import { useEffect, useState } from "react";
-import {
-  Alert, Box, Button, Paper, Table, TableBody, TableCell, TableContainer,
-  TableHead, TableRow, Typography,
-} from "@mui/material";
-
 import CustomerToolbar from "../../components/customers/CustomerToolbar";
 import CustomerTable from "../../components/customers/CustomerTable";
 import CustomerForm from "./CustomerForm";
