@@ -2,7 +2,7 @@ const { query } = require("../config/database");
 
 async function getDashboard(req, res) {
   try {
-    const [loansResult, transactionsResult, applicationsResult] =
+    const [loansResult, transactionsResult] =
       await Promise.all([
         query(`
           SELECT
@@ -29,19 +29,12 @@ async function getDashboard(req, res) {
           LIMIT 50
         `),
 
-        query(`
-          SELECT *
-          FROM public.loan_applications
-          WHERE UPPER(status) = 'PENDING'
-          ORDER BY created_at DESC
-        `),
       ]);
 
     return res.json({
       success: true,
       loans: loansResult.rows,
       transactions: transactionsResult.rows,
-      applications: applicationsResult.rows,
     });
   } catch (error) {
     console.error("GET DASHBOARD ERROR:", error);
