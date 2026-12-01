@@ -80,6 +80,7 @@ async function loadCustomerNumber() {
 
       const customerToSave = {
         ...customer,
+        id_number: customer.id_number.trim() || null,
         date_of_birth: customer.date_of_birth || null,
         gender: customer.gender || null,
         email: customer.email || null,
