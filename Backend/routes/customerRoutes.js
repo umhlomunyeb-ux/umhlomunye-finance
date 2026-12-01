@@ -11,9 +11,6 @@ const {
   updateCustomer,
   deleteCustomer,
   generateCustomerNumber,
-  customerExists,
-  findCustomerByIdNumber,
-  findCustomerByDetails,
   deactivateCustomer,
   reactivateCustomer,
 } = require("../controllers/customerController");
@@ -27,21 +24,6 @@ router.get("/", getCustomers);
 router.get(
   "/number",
   generateCustomerNumber
-);
-
-router.get(
-  "/exists",
-  customerExists
-);
-
-router.get(
-  "/by-id-number",
-  findCustomerByIdNumber
-);
-
-router.get(
-  "/by-details",
-  findCustomerByDetails
 );
 
 router.get(
