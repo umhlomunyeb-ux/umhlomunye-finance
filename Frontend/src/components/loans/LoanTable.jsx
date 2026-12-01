@@ -100,7 +100,7 @@ export default function LoanTable({ refreshKey, search = "" }) {
       setMessage("Top-up amount added to the loan ledger. No approval request was created and the bank balance was not changed.");
       await loadData();
     } catch (err) {
-      setError(err?.message || "Unable to submit top-up request.");
+      setError(err?.message || "Unable to record the top-up.");
     } finally {
       setBusy(false);
     }
