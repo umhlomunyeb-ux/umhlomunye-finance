@@ -22,7 +22,6 @@ export default function LoanForm({
   customer,
   onClose,
   onSaved,
-  skipDocumentCheck = false,
 }) {
   const [settings, setSettings] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -323,7 +322,7 @@ export default function LoanForm({
 
       if (!customer?.id) {
         throw new Error(
-          "A verified customer is required before creating a loan."
+          "Please select a customer before creating a loan."
         );
       }
 
@@ -410,10 +409,6 @@ export default function LoanForm({
         next_interest_date:
           loan.next_interest_date || null,
 
-        // Records whether the normal customer
-        // document validation was intentionally skipped.
-        document_check_skipped:
-          Boolean(skipDocumentCheck),
       };
 
       await addLoan(loanData);
@@ -538,7 +533,7 @@ export default function LoanForm({
           </Typography>
 
           <Typography color="text.secondary">
-            Create a new loan for the verified customer.
+            Record a new loan for the selected customer.
           </Typography>
         </Box>
 
@@ -585,14 +580,12 @@ export default function LoanForm({
             fontWeight="bold"
             gutterBottom
           >
-            Verified Customer
+            Customer
           </Typography>
 
           {!customer ? (
             <Alert severity="error">
-              No verified customer is available.
-              Please close this form and verify the
-              customer's ID number first.
+              No customer is selected. Please close this form and choose a customer.
             </Alert>
           ) : (
             <Box
@@ -641,7 +634,7 @@ export default function LoanForm({
                 </Typography>
 
                 <Typography fontWeight="bold">
-                  *************
+                  {customer.id_number ? "*************" : "Not provided"}
                 </Typography>
               </Box>
 
@@ -1042,20 +1035,6 @@ export default function LoanForm({
                 ? `${settings.interest_cycle_days} days at ${settings.interest_cycle_time} (${settings.timezone})`
                 : "Disabled"}
             </Typography>
-          </Alert>
-        )}
-
-        {/* =====================================================
-            DOCUMENT CHECK STATUS
-        ====================================================== */}
-
-        {skipDocumentCheck && (
-          <Alert
-            severity="warning"
-            sx={{ mb: 3 }}
-          >
-            Customer document checking was skipped for
-            this loan.
           </Alert>
         )}
 
