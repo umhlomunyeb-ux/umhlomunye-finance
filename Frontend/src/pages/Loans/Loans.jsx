@@ -10,10 +10,7 @@ import LoanTable from "../../components/loans/LoanTable";
 import LoanForm from "./LoanForm";
 import { addCustomer, generateCustomerNumber, getCustomers } from "../../services/customerService";
 
-const emptyCustomer = {
-  first_name: "", last_name: "", id_number: "", cellphone: "",
-  email: "", physical_address: "",
-};
+const emptyCustomer = { first_name: "", last_name: "", cellphone: "", email: "", physical_address: "" };
 
 export default function Loans() {
   const [search, setSearch] = useState("");
@@ -31,11 +28,8 @@ export default function Loans() {
   async function openNewLoan() {
     setCustomerError("");
     setCustomerSearch("");
-    try {
-      setCustomers(await getCustomers("active"));
-    } catch (error) {
-      setCustomerError(error?.message || "Unable to load customers.");
-    }
+    try { setCustomers(await getCustomers("active")); }
+    catch (error) { setCustomerError(error?.message || "Unable to load customers."); }
     setCustomerDialogOpen(true);
   }
 
@@ -73,7 +67,6 @@ export default function Loans() {
         customer_number: customerNumber,
         first_name: firstName,
         last_name: lastName,
-        id_number: newCustomer.id_number.trim() || null,
         cellphone: newCustomer.cellphone.trim() || null,
         email: newCustomer.email.trim() || null,
         physical_address: newCustomer.physical_address.trim() || null,
@@ -88,9 +81,7 @@ export default function Loans() {
       chooseCustomer(created);
     } catch (error) {
       setCustomerError(error?.message || "Unable to save the customer.");
-    } finally {
-      setSavingCustomer(false);
-    }
+    } finally { setSavingCustomer(false); }
   }
 
   const filteredCustomers = useMemo(() => {
@@ -122,7 +113,7 @@ export default function Loans() {
         <DialogTitle>Record a New Loan</DialogTitle>
         <DialogContent>
           <Typography color="text.secondary" sx={{ mb: 2 }}>
-            Select an existing customer, or create a customer record now. An ID number is optional and is not verified.
+            Select an existing customer, or create a customer record now. No ID number or ID verification is required.
           </Typography>
           {customerError && <Alert severity="error" sx={{ mb: 2 }}>{customerError}</Alert>}
           <TextField fullWidth label="Search customers" placeholder="Name, customer number, cellphone or email"
@@ -150,13 +141,12 @@ export default function Loans() {
           <DialogTitle>New Customer</DialogTitle>
           <DialogContent>
             <Typography color="text.secondary" sx={{ mb: 2 }}>
-              First name, surname and email are required. ID number is optional and is not verified.
+              Enter the customer's name and contact details. An ID number is not required.
             </Typography>
             {customerError && <Alert severity="error" sx={{ mb: 2 }}>{customerError}</Alert>}
             <Stack spacing={2} sx={{ pt: 1 }}>
               <TextField required fullWidth label="First name" value={newCustomer.first_name} onChange={(event) => updateNewCustomer("first_name", event.target.value)} />
               <TextField required fullWidth label="Surname" value={newCustomer.last_name} onChange={(event) => updateNewCustomer("last_name", event.target.value)} />
-              <TextField fullWidth label="ID number (optional)" value={newCustomer.id_number} onChange={(event) => updateNewCustomer("id_number", event.target.value)} />
               <TextField fullWidth label="Cellphone (optional)" value={newCustomer.cellphone} onChange={(event) => updateNewCustomer("cellphone", event.target.value)} />
               <TextField required fullWidth type="email" label="Email address" value={newCustomer.email} onChange={(event) => updateNewCustomer("email", event.target.value)} />
               <TextField fullWidth multiline minRows={2} label="Physical address (optional)" value={newCustomer.physical_address} onChange={(event) => updateNewCustomer("physical_address", event.target.value)} />
