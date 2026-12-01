@@ -303,7 +303,9 @@ export default function CustomerProfile() {
               sx={{ mb: 2 }}
             />
             <TextField
+              required
               fullWidth
+              type="email"
               label="Email"
               name="email"
               value={customer.email || ""}
