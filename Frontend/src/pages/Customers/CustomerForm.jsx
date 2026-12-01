@@ -13,10 +13,7 @@ import {
 import {
   addCustomer,
   generateCustomerNumber,
-  customerExists,
 } from "../../services/customerService";
-
-import { parseSouthAfricanId } from "../../utils/saIdValidator";
 
 import toast from "react-hot-toast";
 
@@ -55,37 +52,7 @@ async function loadCustomerNumber() {
 
   function handleChange(e) {
     const { name, value } = e.target;
-
-    let updatedCustomer = {
-      ...customer,
-      [name]: value,
-    };
-
-    if (name === "id_number") {
-
-      if (value.length === 13) {
-
-        const result = parseSouthAfricanId(value);
-
-        if (result.valid) {
-
-          updatedCustomer.date_of_birth = result.birthDate;
-          updatedCustomer.gender = result.gender;
-
-        } else {
-
-          alert(result.message);
-
-          updatedCustomer.date_of_birth = "";
-          updatedCustomer.gender = "";
-
-        }
-
-      }
-
-    } 
-
-    setCustomer(updatedCustomer);
+    setCustomer((previous) => ({ ...previous, [name]: value }));
   }
 
   async function handleSave() {
@@ -101,20 +68,13 @@ async function loadCustomerNumber() {
         return;
       }
 
-      if (!customer.id_number.trim()) {
-        toast.error("ID number is required.");
-        return;
-      }
-
       if (!customer.cellphone.trim()) {
         toast.error("Cellphone is required.");
         return;
       }
 
-      const exists = await customerExists(customer.id_number);
-
-      if (exists) {
-        toast.error("Customer already exists.");
+      if (!customer.email.trim()) {
+        toast.error("Email address is required.");
         return;
       }
 
@@ -205,7 +165,7 @@ async function loadCustomerNumber() {
           <Grid item xs={6}>
             <TextField
               fullWidth
-              label="ID Number"
+              label="ID Number (Optional)"
               name="id_number"
               type="password"
               value={customer.id_number}
@@ -218,10 +178,10 @@ async function loadCustomerNumber() {
               fullWidth
               label="Date of Birth"
               name="date_of_birth"
+              type="date"
               value={customer.date_of_birth}
-              InputProps={{
-                readOnly: true,
-              }}
+              onChange={handleChange}
+              InputLabelProps={{ shrink: true }}
             />
           </Grid>
 
@@ -231,9 +191,7 @@ async function loadCustomerNumber() {
               label="Gender"
               name="gender"
               value={customer.gender}
-              InputProps={{
-                readOnly: true,
-              }}
+              onChange={handleChange}
             />
           </Grid>
 
@@ -250,6 +208,8 @@ async function loadCustomerNumber() {
           <Grid item xs={6}>
             <TextField
               fullWidth
+              required
+              type="email"
               label="Email"
               name="email"
               value={customer.email}
