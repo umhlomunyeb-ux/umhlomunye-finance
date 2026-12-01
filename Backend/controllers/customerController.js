@@ -113,7 +113,10 @@ async function createCustomer(req, res) {
       String(customer.last_name || "").trim();
 
     const idNumber =
-      String(customer.id_number || "").trim();
+      String(customer.id_number || "").trim() || null;
+
+    const email =
+      String(customer.email || "").trim();
 
     const cellphone =
       String(customer.cellphone || "").trim();
@@ -130,27 +133,15 @@ async function createCustomer(req, res) {
       });
     }
 
-    if (!idNumber) {
-      return res.status(400).json({
-        error: "ID number is required.",
-      });
-    }
-
     if (!cellphone) {
       return res.status(400).json({
         error: "Cellphone is required.",
       });
     }
 
-    const duplicate =
-      await query(
-        "SELECT public.customer_id_number_exists($1) AS exists",
-        [idNumber]
-      );
-
-    if (duplicate.rows[0]?.exists) {
-      return res.status(409).json({
-        error: "Customer already exists.",
+    if (!email) {
+      return res.status(400).json({
+        error: "Email address is required.",
       });
     }
 
@@ -240,7 +231,7 @@ async function createCustomer(req, res) {
           customer.date_of_birth || null,
           customer.gender || null,
           cellphone,
-          customer.email || null,
+          email,
           customer.physical_address || null,
           customer.occupation || null,
           customer.employer || null,
@@ -456,153 +447,6 @@ async function generateCustomerNumber(
   }
 }
 
-async function customerExists(req, res) {
-  try {
-    const idNumber =
-      String(
-        req.query?.id_number || ""
-      ).trim();
-
-    if (!idNumber) {
-      return res.json({
-        success: true,
-        exists: false,
-      });
-    }
-
-    const result =
-      await query(
-        "SELECT public.customer_id_number_exists($1) AS exists",
-        [idNumber]
-      );
-
-    return res.json({
-      success: true,
-      exists: Boolean(result.rows[0]?.exists),
-    });
-  } catch (error) {
-    console.error(
-      "CUSTOMER EXISTS ERROR:",
-      error
-    );
-
-    return res.status(500).json({
-      error:
-        "Unable to check customer.",
-    });
-  }
-}
-
-async function findCustomerByIdNumber(
-  req,
-  res
-) {
-  try {
-    const idNumber =
-      String(
-        req.query?.id_number || ""
-      ).trim();
-
-    if (!idNumber) {
-      return res.json({
-        success: true,
-        customer: null,
-      });
-    }
-
-    const result =
-      await query(
-        "SELECT * FROM public.lookup_public_customer_by_id_number($1) LIMIT 1",
-        [idNumber]
-      );
-
-    return res.json({
-      success: true,
-      customer:
-        result.rows[0] || null,
-    });
-  } catch (error) {
-    console.error(
-      "FIND CUSTOMER BY ID ERROR:",
-      error
-    );
-
-    return res.status(500).json({
-      error:
-        "Unable to find customer.",
-    });
-  }
-}
-
-async function findCustomerByDetails(
-  req,
-  res
-) {
-  try {
-    const idNumber =
-      String(
-        req.query?.id_number || ""
-      ).trim();
-
-    const cellphone =
-      String(
-        req.query?.cellphone || ""
-      ).trim();
-
-    if (idNumber) {
-      const result =
-        await query(
-          "SELECT * FROM public.lookup_public_customer_by_id_number($1) LIMIT 1",
-          [idNumber]
-        );
-
-      if (result.rows.length > 0) {
-        return res.json({
-          success: true,
-          customer:
-            result.rows[0],
-        });
-      }
-    }
-
-    if (cellphone) {
-      const result =
-        await query(
-          `
-            SELECT *
-            FROM public.customers
-            WHERE cellphone = $1
-            LIMIT 1
-          `,
-          [cellphone]
-        );
-
-      if (result.rows.length > 0) {
-        return res.json({
-          success: true,
-          customer:
-            result.rows[0],
-        });
-      }
-    }
-
-    return res.json({
-      success: true,
-      customer: null,
-    });
-  } catch (error) {
-    console.error(
-      "FIND CUSTOMER BY DETAILS ERROR:",
-      error
-    );
-
-    return res.status(500).json({
-      error:
-        "Unable to find customer.",
-    });
-  }
-}
-
 async function deactivateCustomer(
   req,
   res
@@ -709,9 +553,6 @@ module.exports = {
   updateCustomer,
   deleteCustomer,
   generateCustomerNumber,
-  customerExists,
-  findCustomerByIdNumber,
-  findCustomerByDetails,
   deactivateCustomer,
   reactivateCustomer,
 };
