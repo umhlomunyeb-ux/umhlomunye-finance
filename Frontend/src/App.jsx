@@ -13,10 +13,10 @@ import Documents from "./pages/Documents/Documents";
 import LoanProfile from "./pages/Loans/LoanProfile";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import MainLayout from "./components/layout/MainLayout";
-import PublicApplication from "./pages/PublicApplication/PublicApplication";
+
 import CustomerInformationUpdate from "./pages/Public/CustomerInformationUpdate";
-import Applications from "./pages/Applications/Applications";
-import ApplicationReview from "./pages/Applications/ApplicationReview";
+
+
 import CustomerProfile from "./pages/Customers/CustomerProfile";
 import { Toaster } from "react-hot-toast";
 import SignAgreement from "./pages/Public/SignAgreement";
@@ -25,9 +25,9 @@ import VerifyAgreement from "./pages/Public/VerifyAgreement";
 import Bank from "./pages/Bank/Bank";
 const InvestorFunding = lazy(() => import("./pages/Investors/InvestorFunding"));
 import TestEmail from "./pages/TestEmail";
-import PendingApplications from "./pages/Applications/PendingApplications";
-import MobileApplicationReviews from "./pages/Applications/MobileApplicationReviews";
-import MobileApplicationReview from "./pages/Applications/MobileApplicationReview";
+
+
+
 import MobileLanding from "./mobile/pages/MobileLanding";
 import MobilePreview from "./mobile/pages/MobilePreview";
 import MobileLogin from "./mobile/pages/MobileLogin";
@@ -45,7 +45,6 @@ export default function App() {
           {/* PUBLIC */}
           <Route path="/" element={<Login />} />
           <Route path="/login" element={<Login />} />
-          <Route path="/apply" element={<PublicApplication />} />
           <Route path="/update-information/:token" element={<CustomerInformationUpdate />} />
 
           <Route
@@ -77,24 +76,6 @@ export default function App() {
             <Route path="/mobile/preview" element={<ProtectedRoute><MobileAdminRoute><MobilePreview /></MobileAdminRoute></ProtectedRoute>} />
             <Route path="/mobile/funding-requests" element={<ProtectedRoute><MobileAdminRoute><MobileFundingRequests /></MobileAdminRoute></ProtectedRoute>} />
 
-          {/* MOBILE APPLICATION REVIEW - WEB */}
-          <Route
-            path="/mobile/application-review"
-            element={
-              <ProtectedRoute>
-                <MobileAdminRoute><MobileApplicationReviews /></MobileAdminRoute>
-              </ProtectedRoute>
-            }
-          />
-
-          <Route
-            path="/mobile/application-review/:id"
-            element={
-              <ProtectedRoute>
-                <MobileAdminRoute><MobileApplicationReview /></MobileAdminRoute>
-              </ProtectedRoute>
-            }
-          />
 
           {/* DESKTOP PROTECTED SYSTEM */}
           <Route
@@ -150,16 +131,6 @@ export default function App() {
             />
 
             <Route
-              path="/applications"
-              element={<Applications />}
-            />
-
-            <Route
-              path="/applications/:id"
-              element={<ApplicationReview />}
-            />
-
-            <Route
               path="/loans/:id"
               element={<LoanProfile />}
             />
@@ -177,11 +148,6 @@ export default function App() {
             <Route
               path="/test-email"
               element={<TestEmail />}
-            />
-
-            <Route
-              path="/pending-applications"
-              element={<PendingApplications />}
             />
 
           </Route>
