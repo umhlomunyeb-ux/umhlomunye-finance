@@ -630,19 +630,6 @@ export default function LoanForm({
                   variant="caption"
                   color="text.secondary"
                 >
-                  ID Number
-                </Typography>
-
-                <Typography fontWeight="bold">
-                  {customer.id_number ? "*************" : "Not provided"}
-                </Typography>
-              </Box>
-
-              <Box>
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                >
                   Cellphone
                 </Typography>
 
