@@ -15,7 +15,6 @@ import {
   Assessment,
   Settings,
   Logout,
-  Assignment,
   AccountBalance,
   Description,
   Paid,
@@ -35,11 +34,6 @@ const menu = [
     text: "Customers",
     icon: <People />,
     path: "/customers",
-  },
-  {
-    text: "Applications",
-    icon: <Assignment />,
-    path: "/applications",
   },
   {
     text: "Loans",
