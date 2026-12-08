@@ -6,7 +6,7 @@ import {
   DialogContent, DialogActions, TextField, Alert, MenuItem,
 } from "@mui/material";
 
-import { getLoans } from "../../services/loanService";
+import { getLoans, voidLoan, deleteLoan } from "../../services/loanService";
 import { adminUpdateLoan } from "../../services/loanEditService";
 import RecordPayment from "../../pages/Repayments/RecordPayment";
 import { applyLoanTopUp } from "../../services/loanTopUpService";
@@ -24,6 +24,7 @@ export default function LoanTable({ refreshKey, search = "" }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [actionDialog, setActionDialog] = useState({ open: false, type: "", loan: null, reason: "" });
 
   useEffect(() => { loadData(); }, [refreshKey]);
 
@@ -86,6 +87,32 @@ export default function LoanTable({ refreshKey, search = "" }) {
     setTopUpOpen(true);
   }
 
+  function openLoanAction(type, loan) {
+    setError("");
+    setActionDialog({ open: true, type, loan, reason: "" });
+  }
+
+  async function confirmLoanAction() {
+    const { type, loan, reason } = actionDialog;
+    if (!loan) return;
+    try {
+      setBusy(true);
+      setError("");
+      if (type === "void") {
+        await voidLoan(loan.id, reason);
+        setMessage(loan.loan_number + " has been voided. Its history remains available and it is excluded from active balances.");
+      } else {
+        await deleteLoan(loan.id, reason);
+        setMessage(loan.loan_number + " has been deleted from the active loan list. Its financial history has been retained.");
+      }
+      setActionDialog({ open: false, type: "", loan: null, reason: "" });
+      await loadData();
+    } catch (err) {
+      setError(err?.message || ("Unable to " + type + " loan."));
+    } finally {
+      setBusy(false);
+    }
+  }
   async function submitTopUp() {
     const amount = Number(topUpAmount);
     if (!Number.isFinite(amount) || amount <= 0) {
@@ -151,10 +178,13 @@ export default function LoanTable({ refreshKey, search = "" }) {
                 <TableCell>
                   <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
                     <Button size="small" variant="outlined" onClick={() => navigate(`/loans/${loan.id}`)}>View</Button>
-                    <Button size="small" variant="contained" onClick={() => handlePaymentClick(loan)}>Payment</Button>
-                    <Button size="small" color="warning" onClick={() => openEdit(loan)}>Edit</Button>
-                    <Button size="small" variant="outlined" onClick={() => openTopUp(loan)} disabled={loan.loan_status !== "Active"}>Top Up</Button>
-                    <Button size="small" color="error" disabled>Void</Button>
+                    {loan.loan_status === "Active" && <>
+                      <Button size="small" variant="contained" onClick={() => handlePaymentClick(loan)}>Payment</Button>
+                      <Button size="small" color="warning" onClick={() => openEdit(loan)}>Edit</Button>
+                      <Button size="small" variant="outlined" onClick={() => openTopUp(loan)}>Top Up</Button>
+                      <Button size="small" color="error" variant="outlined" onClick={() => openLoanAction("void", loan)}>Void</Button>
+                    </>}
+                    <Button size="small" color="error" onClick={() => openLoanAction("delete", loan)}>Delete</Button>
                   </Stack>
                 </TableCell>
               </TableRow>
@@ -164,6 +194,28 @@ export default function LoanTable({ refreshKey, search = "" }) {
       </Paper>
 
 
+      <Dialog open={actionDialog.open} onClose={() => !busy && setActionDialog({ open: false, type: "", loan: null, reason: "" })} maxWidth="xs" fullWidth>
+        <DialogTitle>{actionDialog.type === "void" ? "Void loan" : "Delete loan"}</DialogTitle>
+        <DialogContent>
+          <Alert severity={actionDialog.type === "void" ? "warning" : "error"} sx={{ mb: 2 }}>
+            {actionDialog.type === "void"
+              ? "This marks the loan as void and removes it from active balances. The loan and all its transaction history remain in the system."
+              : "This hides the loan from normal loan lists. It does not permanently erase the loan, repayments, documents or audit history."}
+          </Alert>
+          <Typography sx={{ mb: 1 }}>
+            {actionDialog.loan?.loan_number} — {actionDialog.loan?.customers?.first_name} {actionDialog.loan?.customers?.last_name}
+          </Typography>
+          <TextField fullWidth multiline minRows={2} label={actionDialog.type === "void" ? "Reason for voiding (required)" : "Reason for deletion (optional)"}
+            value={actionDialog.reason} onChange={(event) => setActionDialog((v) => ({ ...v, reason: event.target.value }))} />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setActionDialog({ open: false, type: "", loan: null, reason: "" })} disabled={busy}>Cancel</Button>
+          <Button color="error" variant="contained" onClick={confirmLoanAction}
+            disabled={busy || (actionDialog.type === "void" && !actionDialog.reason.trim())}>
+            {busy ? "Processing..." : actionDialog.type === "void" ? "Confirm void" : "Confirm delete"}
+          </Button>
+        </DialogActions>
+      </Dialog>
       <Dialog open={editOpen} onClose={() => !busy && setEditOpen(false)} maxWidth="sm" fullWidth>
         <DialogTitle>Edit loan — {selectedLoan?.loan_number}</DialogTitle>
         <DialogContent>
