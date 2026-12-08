@@ -518,17 +518,18 @@ export default function Dashboard() {
   const includedSpecialLoanIds = useMemo(() => new Set(includedSpecialLoans.map((loan) => loan.id)), [includedSpecialLoans]);
 
   const specialRemainingSummary = useMemo(() => {
-    const remaining = specialLoans.map((loan) => {
-      const start = new Date(loan.start_date || loan.created_at);
-      const now = new Date();
-      const elapsed = Math.max(0, (now.getFullYear() - start.getFullYear()) * 12 + now.getMonth() - start.getMonth());
-      return Math.max(0, Number(loan.period_months || 0) - elapsed);
-    });
+    const paymentCounts = specialPayments.reduce((counts, payment) => {
+      counts[payment.special_loan_id] = (counts[payment.special_loan_id] || 0) + 1;
+      return counts;
+    }, {});
+    const remaining = specialLoans.map((loan) =>
+      Math.max(0, Number(loan.period_months || 0) - (paymentCounts[loan.id] || 0))
+    );
     if (!remaining.length) return "0 months";
     const min = Math.min(...remaining);
     const max = Math.max(...remaining);
     return min === max ? `${min} months` : `${min}–${max} months across active special loans`;
-  }, [specialLoans]);
+  }, [specialLoans, specialPayments]);
 
   const totalDisbursed =
     useMemo(
