@@ -92,6 +92,6 @@ export async function getSpecialLoanStatement(specialLoanId) {
     closingBalance: Number(loan.current_balance || 0),
     remainingMonths: loan.loan_status === "Completed"
       ? 0 : Math.max(0, Number(loan.period_months || 0) - chronologicalPayments.length),
-    statementDate: today.toISOString().slice(0, 10),
+    statementDate: new Date().toISOString().slice(0, 10),
   };
 }
