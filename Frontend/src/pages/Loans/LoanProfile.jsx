@@ -30,14 +30,12 @@ import {
 
 import {
   ArrowBack,
-  Description,
   Download,
   FolderOpen,
   History,
   OpenInNew,
   PictureAsPdf,
   ReceiptLong,
-  Verified,
 } from "@mui/icons-material";
 
 import { getLoan } from "../../services/loanService.js";
@@ -2626,34 +2624,7 @@ export default function LoanProfile() {
                   </Box>
                 </Grid>
 
-                <Grid
-                  item
-                  xs={12}
-                  sm={4}
-                  sx={{ minWidth: 0 }}
-                >
-                  <Box sx={{ minWidth: 0 }}>
-                    <Typography
-                      variant="caption"
-                      color="text.secondary"
-                      display="block"
-                    >
-                      Agreement
-                    </Typography>
-
-                    <Typography
-                      sx={{
-                        fontWeight: 700,
-                        overflowWrap:
-                          "anywhere",
-                      }}
-                    >
-                      {agreement
-                        ?.agreement_number ||
-                        "Not created"}
-                    </Typography>
-                  </Box>
-                </Grid>
+         </Grid>
               </Grid>
             </CardContent>
           </Card>
@@ -2694,22 +2665,45 @@ export default function LoanProfile() {
                 }}
               >
 
-<Button
+                <Button
                   variant="outlined"
                   startIcon={
-                    <Verified />
+                    <PictureAsPdf />
                   }
                   onClick={
-                    handleViewAgreement
+                    handleOpenStatement
                   }
                   disabled={
-                    !hasAgreement ||
-                    !isAgreementSigned
+                    generatingStatement
                   }
                   sx={actionButtonSx}
                 >
-                  View Agreement
+                  {generatingStatement
+                    ? "Opening..."
+                    : "View Statement"}
                 </Button>
+
+                <Button
+                  variant="outlined"
+                  startIcon={
+                    <Download />
+                  }
+                  onClick={
+                    handlePrintStatement
+                  }
+                  disabled={
+                    generatingStatement
+                  }
+                  sx={actionButtonSx}
+                >
+                  {generatingStatement
+                    ? "Generating..."
+                    : "Download Statement"}
+                </Button>
+
+
+
+
 
                 <Button
                   variant="outlined"
@@ -2825,7 +2819,9 @@ export default function LoanProfile() {
                 label="Statement"
               />
 
-<Tab
+
+
+              <Tab
                 icon={<FolderOpen />}
                 iconPosition="start"
                 label="Documents"
