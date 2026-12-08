@@ -18,7 +18,7 @@ export default function MobilePreview(){
  const [loading,setLoading]=useState(true),[error,setError]=useState("");
  const load=useCallback(async()=>{setError("");try{const results=await Promise.all([
  supabase.from("loans").select("id,principal_amount,current_balance,total_paid,interest_amount,loan_status,is_deleted,created_at").eq("is_deleted",false).order("created_at",{ascending:false}),
- supabase.from("loan_transactions").select("transaction_type,credit,interest_paid").order("transaction_date",{ascending:false}),
+ supabase.from("loan_transactions").select("transaction_type,credit,interest_paid,transaction_date").order("transaction_date",{ascending:false}),
  ]);
  const [loanResult,transactionResult]=results;
  const failures=[];
@@ -30,7 +30,7 @@ export default function MobilePreview(){
  const active=useMemo(()=>loans.filter(l=>String(l.loan_status||"").toLowerCase()==="active"&&!l.is_deleted),[loans]);
  const totalDisbursed=useMemo(()=>loans.reduce((s,l)=>s+Number(l.principal_amount||0),0),[loans]);
  const balance=useMemo(()=>active.reduce((s,l)=>s+Number(l.current_balance||0),0),[active]);
- const paid=useMemo(()=>loans.reduce((s,l)=>s+Number(l.total_paid||0),0),[loans]);
+ const paid=useMemo(()=>{const now=new Date();const month=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;return transactions.filter(t=>String(t.transaction_type||"").toLowerCase()==="payment"&&String(t.transaction_date||"").slice(0,7)===month).reduce((s,t)=>s+Number(t.credit||0),0);},[transactions]);
  const interest=useMemo(()=>active.reduce((s,l)=>s+Number(l.interest_amount||0),0),[active]);
  const paymentTransactions=useMemo(()=>transactions.filter(t=>String(t.transaction_type||"").toLowerCase()==="payment"),[transactions]);
  const repaymentsReceived=useMemo(()=>paymentTransactions.reduce((s,t)=>s+Number(t.credit||0),0),[paymentTransactions]);
@@ -40,7 +40,7 @@ export default function MobilePreview(){
  return <Box sx={{minHeight:"100dvh",bgcolor:"#f4f6f8",pb:10}}><Box sx={{bgcolor:"#102a43",color:"white",px:2,py:2.5,borderBottomLeftRadius:22,borderBottomRightRadius:22}}><Stack direction="row" alignItems="center" spacing={1.5}>{logo?<Box component="img" src={logo} alt={company} sx={{width:48,height:48,objectFit:"contain",bgcolor:"white",borderRadius:2,p:.5}}/>:<AccountBalanceWalletIcon sx={{fontSize:42}}/>}<Box sx={{flex:1,minWidth:0}}><Typography fontWeight={800} fontSize={18}>{company}</Typography><Typography variant="caption" sx={{opacity:.8}}>Welcome, {userName}</Typography></Box><Button color="inherit" variant="outlined" size="small" startIcon={<LogoutIcon/>} onClick={logout}>Log out</Button></Stack></Box><Box sx={{maxWidth:760,mx:"auto",p:2}}><Typography variant="h5" fontWeight={800} sx={{mb:2,color:"#102a43"}}>Dashboard</Typography>{error&&<Alert severity="error" sx={{mb:2}}>{error}</Alert>}<Box sx={{display:"grid",gridTemplateColumns:{xs:"1fr 1fr",sm:"repeat(2,1fr)"},gap:1.5}}>
  <Tile title="Total Loans" value={loans.length} subtitle="All recorded loans" icon={<AccountBalanceWalletIcon/>}/>
  <Tile title="Portfolio Balance" value={money(balance)} subtitle="Outstanding active balance" icon={<TrendingUpIcon/>}/>
- <Tile title="Total Paid" value={money(paid)} subtitle="All recorded repayments" icon={<PaymentsIcon/>}/>
+ <Tile title="Total Paid" value={money(paid)} subtitle="Payments received this month" icon={<PaymentsIcon/>}/>
  <Tile title="Total Principal Disbursed" value={money(totalDisbursed)} subtitle="Total principal issued" icon={<AccountBalanceWalletIcon/>}/>
  <Tile title="Expected Interest" value={money(interest)} subtitle="Expected interest on active loans only" icon={<TrendingUpIcon/>}/>
  <Tile title="Repayments Received" value={money(repaymentsReceived)} subtitle="Payments received from borrowers" icon={<PaymentsIcon/>}/>
