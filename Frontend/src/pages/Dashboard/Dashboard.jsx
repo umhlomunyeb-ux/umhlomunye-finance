@@ -346,7 +346,7 @@ export default function Dashboard() {
               }
             ),
 
-          supabase.from("special_loans").select("id,special_loan_number,borrower_name,current_balance,period_months,start_date,created_at,loan_status,include_in_dashboard").eq("include_in_dashboard", true).eq("loan_status", "Active"),
+          supabase.from("special_loans").select("id,special_loan_number,borrower_name,current_balance,period_months,start_date,created_at,loan_status,include_in_dashboard").eq("loan_status", "Active"),
 
           supabase
             .from(
@@ -509,6 +509,19 @@ export default function Dashboard() {
     );
 
   const specialLoanBalance = useMemo(() => specialLoans.reduce((sum, loan) => sum + Number(loan.current_balance || 0), 0), [specialLoans]);
+
+  const specialRemainingSummary = useMemo(() => {
+    const remaining = specialLoans.map((loan) => {
+      const start = new Date(loan.start_date || loan.created_at);
+      const now = new Date();
+      const elapsed = Math.max(0, (now.getFullYear() - start.getFullYear()) * 12 + now.getMonth() - start.getMonth());
+      return Math.max(0, Number(loan.period_months || 0) - elapsed);
+    });
+    if (!remaining.length) return "0 months";
+    const min = Math.min(...remaining);
+    const max = Math.max(...remaining);
+    return min === max ? `${min} months` : `${min}–${max} months across active special loans`;
+  }, [specialLoans]);
 
   const totalDisbursed =
     useMemo(
@@ -839,12 +852,9 @@ export default function Dashboard() {
 
       <Card elevation={2} sx={{ borderRadius: 3, mb: 3, cursor: "pointer" }} onClick={() => navigate("/special-loans")}>
         <CardContent>
-          <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ sm: "center" }} spacing={2}>
-            <Box><Typography variant="h6" fontWeight={700}>Special Loan Balance</Typography><Typography variant="body2" color="text.secondary">Separate fixed-repayment portfolio · no monthly interest</Typography></Box>
-            <Typography variant="h4" fontWeight={800}>{money(specialLoanBalance)}</Typography>
-          </Stack>
-          <Divider sx={{ my: 2 }} />
-          {specialLoans.length === 0 ? <Typography variant="body2" color="text.secondary">No active special loans included in this card.</Typography> : <Stack spacing={1}>{specialLoans.map((loan) => { const start = new Date(loan.start_date || loan.created_at); const now = new Date(); const elapsed = Math.max(0, (now.getFullYear()-start.getFullYear())*12 + now.getMonth()-start.getMonth()); const remaining = Math.max(0, Number(loan.period_months || 0)-elapsed); return <Stack key={loan.id} direction="row" justifyContent="space-between" spacing={2}><Typography variant="body2">{loan.special_loan_number} · {loan.borrower_name}</Typography><Typography variant="body2" fontWeight={700}>{money(loan.current_balance)} · {remaining} months left</Typography></Stack>; })}</Stack>}
+          <Typography variant="h6" fontWeight={700}>Special Loan Balance</Typography>
+          <Typography variant="h4" fontWeight={800} sx={{ mt: 1 }}>{money(specialLoanBalance)}</Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>Remaining months: {specialRemainingSummary}</Typography>
           <Button size="small" sx={{ mt: 1 }} onClick={(event) => { event.stopPropagation(); navigate("/special-loans"); }}>Manage Special Loans</Button>
         </CardContent>
       </Card>
