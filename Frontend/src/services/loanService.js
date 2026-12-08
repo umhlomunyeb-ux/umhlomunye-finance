@@ -1242,6 +1242,7 @@ const loanService = {
   addLoan,
   updateLoan,
   voidLoan,
+  deleteLoan,
   addRepayment,
   runDailyLoanProcessing,
   getLoanSummary,
