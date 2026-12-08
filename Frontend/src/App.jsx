@@ -56,7 +56,7 @@ export default function App() {
             <Route path="/mobile/login" element={<MobileLogin />} />
             <Route path="/mobile/preview" element={<ProtectedRoute><MobileAdminRoute><MobilePreview /></MobileAdminRoute></ProtectedRoute>} />
             <Route path="/mobile/loans" element={<ProtectedRoute><MobileAdminRoute><MobileOperations /></MobileAdminRoute></ProtectedRoute>} />
-            <Route path="/mobile/repayments" element={<ProtectedRoute><MobileAdminRoute><MobileOperations /></MobileAdminRoute></ProtectedRoute>} />
+            <Route path="/mobile/repayments" element={<ProtectedRoute><MobileAdminRoute><MobileOperations /></MobileAdminRoute></ProtectedRoute>} />\n            <Route path="/mobile/special-loans" element={<ProtectedRoute><MobileAdminRoute><MobileOperations /></MobileAdminRoute></ProtectedRoute>} />
 
 
           {/* DESKTOP PROTECTED SYSTEM */}
