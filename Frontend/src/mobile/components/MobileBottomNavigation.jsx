@@ -6,14 +6,14 @@ import PaymentsOutlinedIcon from "@mui/icons-material/PaymentsOutlined";
 
 export default function MobileBottomNavigation(){
  const navigate=useNavigate(),location=useLocation();
- const value=location.pathname.startsWith("/loans")?"loans":location.pathname.startsWith("/repayments")?"repayments":"home";
- return <Paper elevation={8} sx={{position:"fixed",bottom:0,left:0,right:0,zIndex:100,borderTop:"1px solid",borderColor:"divider"}}><BottomNavigation value={value} onChange={(_,v)=>{
+ const value=location.pathname.startsWith("/mobile/loans")?"loans":location.pathname.startsWith("/mobile/repayments")?"repayments":"home";
+ return <Paper elevation={8} sx={{position:"fixed",bottom:0,left:0,right:0,zIndex:1200,borderTop:"1px solid",borderColor:"divider"}}><BottomNavigation value={value} onChange={(_,v)=>{
   if(v==="home")navigate("/mobile/preview");
-  if(v==="loans")navigate("/loans");
-  if(v==="repayments")navigate("/repayments");
- }} showLabels sx={{height:62}}>
+  if(v==="loans")navigate("/mobile/loans");
+  if(v==="repayments")navigate("/mobile/repayments");
+ }} showLabels sx={{height:64}}>
   <BottomNavigationAction label="Dashboard" value="home" icon={<HomeOutlinedIcon/>}/>
   <BottomNavigationAction label="Loans" value="loans" icon={<AccountBalanceWalletOutlinedIcon/>}/>
-  <BottomNavigationAction label="Repayments" value="repayments" icon={<PaymentsOutlinedIcon/>}/>
+  <BottomNavigationAction label="Payments" value="repayments" icon={<PaymentsOutlinedIcon/>}/>
  </BottomNavigation></Paper>;
 }
