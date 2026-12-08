@@ -2618,8 +2618,6 @@ export default function LoanProfile() {
                     </Typography>
                   </Box>
                 </Grid>
-
-         </Grid>
               </Grid>
             </CardContent>
           </Card>
