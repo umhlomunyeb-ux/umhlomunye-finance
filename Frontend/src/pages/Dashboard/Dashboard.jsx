@@ -558,32 +558,21 @@ export default function Dashboard() {
     );
 
   const interestCollected =
-    useMemo(
-      () =>
-        transactions
-          .filter(
-            (transaction) =>
-              String(
-                transaction.transaction_type ||
-                  ""
-              ).toLowerCase() ===
-              "payment"
-          )
-          .reduce(
-            (
-              sum,
-              transaction
-            ) =>
-              sum +
-              Number(
-                transaction.interest_amount ??
-                  transaction.interest_collected ??
-                  0
-              ),
-            0
-          ),
-      [transactions]
-    );
+    useMemo(() => {
+      const now = new Date();
+      const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+
+      return transactions
+        .filter((transaction) =>
+          String(transaction.transaction_type || "").toLowerCase() === "payment" &&
+          String(transaction.transaction_date || "").slice(0, 7) === currentMonth
+        )
+        .reduce(
+          (sum, transaction) =>
+            sum + Number(transaction.interest_paid || 0),
+          0
+        );
+    }, [transactions]);
 
   const repaymentTransactions =
     useMemo(
@@ -833,7 +822,7 @@ export default function Dashboard() {
             value={money(
               interestCollected
             )}
-            subtitle="Interest received through repayments"
+            subtitle="Interest collected this month"
           />
         </Box>
       </Box>
