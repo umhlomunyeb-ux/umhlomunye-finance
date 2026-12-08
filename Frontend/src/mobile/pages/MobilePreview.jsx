@@ -42,7 +42,7 @@ export default function MobilePreview(){
  <Tile title="Portfolio Balance" value={money(balance)} subtitle="Outstanding active balance" icon={<TrendingUpIcon/>}/>
  <Tile title="Total Paid" value={money(paid)} subtitle="All recorded repayments" icon={<PaymentsIcon/>}/>
  <Tile title="Total Principal Disbursed" value={money(totalDisbursed)} subtitle="Total principal issued" icon={<AccountBalanceWalletIcon/>}/>
- <Tile title="Contracted Interest" value={money(interest)} subtitle="Total interest on recorded loans" icon={<TrendingUpIcon/>}/>
+ <Tile title="Expected Interest" value={money(interest)} subtitle="Total interest on recorded loans" icon={<TrendingUpIcon/>}/>
  <Tile title="Repayments Received" value={money(repaymentsReceived)} subtitle="Payments received from borrowers" icon={<PaymentsIcon/>}/>
  <Tile title="Interest Collected" value={money(interestCollected)} subtitle="Payments allocated to accrued interest first" icon={<TrendingUpIcon/>}/>
  </Box></Box><MobileBottomNavigation/></Box>;
