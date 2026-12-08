@@ -4,8 +4,6 @@ import {
   Alert, Box, CircularProgress, Container, Divider, Paper, Stack,
   Table, TableBody, TableCell, TableHead, TableRow, Typography,
 } from "@mui/material";
-import VerifiedUserIcon from "@mui/icons-material/VerifiedUser";
-import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
 import { supabase } from "../../lib/supabase";
 
 const money = (value) => `R ${Number(value || 0).toLocaleString("en-ZA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -55,14 +53,14 @@ export default function VerifySpecialLoanStatement() {
         <Box sx={{p:{xs:2,md:4}}}>
           {loading && <Stack alignItems="center" spacing={2} sx={{py:6}}><CircularProgress/><Typography color="text.secondary">Checking statement authenticity directly against our records…</Typography></Stack>}
           {!loading && error && <Stack alignItems="center" spacing={2} sx={{py:4,textAlign:"center"}}>
-            <ErrorOutlineIcon color="error" sx={{fontSize:56}}/>
+            <Box sx={{width:64,height:64,borderRadius:"50%",bgcolor:"#fdecec",color:"#c62828",display:"grid",placeItems:"center",fontSize:38,fontWeight:800}}>!</Box>
             <Typography variant="h5" fontWeight={800}>Statement Not Verified</Typography>
             <Alert severity="error">{error}</Alert>
             <Typography variant="body2" color="text.secondary">Do not rely on this document as an authenticated Umhlomunye Finance statement. Contact the Finance office if you need assistance.</Typography>
           </Stack>}
           {!loading && statement && <>
             <Stack alignItems="center" spacing={1} sx={{mb:3,textAlign:"center"}}>
-              <VerifiedUserIcon sx={{fontSize:58,color:"#218838"}}/>
+              <Box sx={{width:68,height:68,borderRadius:"50%",bgcolor:"#e8f5e9",color:"#218838",display:"grid",placeItems:"center",fontSize:40,fontWeight:800}}>✓</Box>
               <Typography variant="h5" fontWeight={800} color="success.main">Authentic Statement Confirmed</Typography>
               <Typography color="text.secondary" variant="body2">The statement reference is valid. The details below have been retrieved directly from the Umhlomunye Finance records.</Typography>
             </Stack>
