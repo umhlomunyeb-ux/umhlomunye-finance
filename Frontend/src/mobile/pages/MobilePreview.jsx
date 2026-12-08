@@ -19,7 +19,7 @@ export default function MobilePreview(){
  const load=useCallback(async()=>{setError("");try{const results=await Promise.all([
  supabase.from("loans").select("id,principal_amount,current_balance,total_paid,interest_amount,loan_status,is_deleted,created_at").eq("is_deleted",false).order("created_at",{ascending:false}),
  supabase.from("loan_transactions").select("transaction_type,credit,interest_paid,transaction_date").order("transaction_date",{ascending:false}),
- supabase.from("special_loans").select("id,special_loan_number,borrower_name,current_balance,period_months,start_date,created_at,loan_status").eq("loan_status","Active"),
+ supabase.from("special_loans").select("id,special_loan_number,borrower_name,loan_amount,current_balance,period_months,start_date,created_at,loan_status,include_in_dashboard").eq("loan_status","Active"),
  supabase.from("special_loan_payments").select("special_loan_id,amount,payment_date"),
  ]);
  const [loanResult,transactionResult,specialResult,specialPaymentResult]=results;
