@@ -41,7 +41,84 @@ export default function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/update-information/:token" element={<CustomerInformationUpdate />} />
 
-          
+          <Route
+            path="/verify-statement/:token"
+            element={<VerifyStatement />}
+          />
+
+                      <Route 
+              path="/mobile" 
+              element={<MobileLanding />} 
+            />
+
+            <Route path="/mobile/login" element={<MobileLogin />} />
+            <Route path="/mobile/preview" element={<ProtectedRoute><MobileAdminRoute><MobilePreview /></MobileAdminRoute></ProtectedRoute>} />
+
+
+          {/* DESKTOP PROTECTED SYSTEM */}
+          <Route
+            element={
+              <ProtectedRoute>
+                <MainLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route
+              path="/dashboard"
+              element={<Dashboard />}
+            />
+
+            <Route
+              path="/customers"
+              element={<Customers />}
+            />
+
+            <Route
+              path="/customers/:id"
+              element={<CustomerProfile />}
+            />
+
+            <Route
+              path="/loans"
+              element={<Loans />}
+            />
+
+            <Route
+              path="/repayments"
+              element={<Repayments />}
+            />
+
+            <Route
+              path="/statements"
+              element={<Statements />}
+            />
+
+            <Route
+              path="/reports"
+              element={<Reports />}
+            />
+
+            <Route
+              path="/settings"
+              element={<Settings />}
+            />
+
+            <Route
+              path="/documents"
+              element={<Documents />}
+            />
+
+            <Route
+              path="/loans/:id"
+              element={<LoanProfile />}
+            />
+
+            <Route
+              path="/test-email"
+              element={<TestEmail />}
+            />
+
+          </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
