@@ -348,10 +348,6 @@ export default function Dashboard() {
               }
             ),
 
-          supabase.from("special_loans").select("id,special_loan_number,borrower_name,loan_amount,current_balance,period_months,start_date,created_at,loan_status,include_in_dashboard").eq("loan_status", "Active"),
-
-          supabase.from("special_loan_payments").select("special_loan_id,amount,payment_date"),
-
           supabase
             .from(
               "loan_transactions"
@@ -362,8 +358,11 @@ export default function Dashboard() {
               {
                 ascending: false,
               }
-            )
-            ,
+            ),
+
+          supabase.from("special_loans").select("id,special_loan_number,borrower_name,loan_amount,current_balance,period_months,start_date,created_at,loan_status,include_in_dashboard").eq("loan_status", "Active"),
+
+          supabase.from("special_loan_payments").select("special_loan_id,amount,payment_date"),
         ]);
 
         if (loansResult.error) {
