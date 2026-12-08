@@ -145,6 +145,11 @@ export default function LoanTable({ refreshKey, search = "" }) {
       customer.last_name, `${customer.first_name || ""} ${customer.last_name || ""}`,
     ];
     return values.some((value) => String(value || "").toLowerCase().includes(searchTerm));
+  }).sort((a, b) => {
+    // Keep voided loans visible, but always place them after all other loans.
+    const aVoided = ["void", "voided"].includes(String(a.loan_status || "").toLowerCase());
+    const bVoided = ["void", "voided"].includes(String(b.loan_status || "").toLowerCase());
+    return Number(aVoided) - Number(bVoided);
   });
 
   if (loading) return <CircularProgress />;
