@@ -354,7 +354,7 @@ export default function Dashboard() {
                 ascending: false,
               }
             )
-            .limit(50),
+            ,
         ]);
 
         if (loansResult.error) {
@@ -531,19 +531,16 @@ export default function Dashboard() {
     );
 
   const totalPaid =
-    useMemo(
-      () =>
-        loans.reduce(
-          (sum, loan) =>
-            sum +
-            Number(
-              loan.total_paid ||
-                0
-            ),
-          0
-        ),
-      [loans]
-    );
+    useMemo(() => {
+      const now = new Date();
+      const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+      return transactions
+        .filter((transaction) =>
+          String(transaction.transaction_type || "").toLowerCase() === "payment" &&
+          String(transaction.transaction_date || "").slice(0, 7) === currentMonth
+        )
+        .reduce((sum, transaction) => sum + Number(transaction.credit || 0), 0);
+    }, [transactions]);
 
   const totalInterest =
     useMemo(
@@ -788,7 +785,7 @@ export default function Dashboard() {
           <StatCard
             title="Total Paid"
             value={money(totalPaid)}
-            subtitle="All recorded repayments"
+            subtitle="Payments received this month"
             icon={
               <PaymentsIcon />
             }
