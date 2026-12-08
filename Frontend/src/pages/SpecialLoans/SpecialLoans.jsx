@@ -148,6 +148,7 @@ export default function SpecialLoans() {
           <Table size="small"><TableHead><TableRow><TableCell>Date</TableCell><TableCell>Description</TableCell><TableCell align="right">Payment</TableCell><TableCell align="right">Balance After</TableCell></TableRow></TableHead>
             <TableBody><TableRow><TableCell>{statement.loan.start_date}</TableCell><TableCell>Opening balance</TableCell><TableCell align="right">-</TableCell><TableCell align="right">{money(statement.loan.opening_balance)}</TableCell></TableRow>
             {statement.payments.map(p=><TableRow key={p.id}><TableCell>{p.payment_date}</TableCell><TableCell>{p.description||"Payment"}</TableCell><TableCell align="right">{money(p.amount)}</TableCell><TableCell align="right">{money(p.balance_after)}</TableCell></TableRow>)}
+            </TableBody>
           </Table>
           <Typography variant="caption" color="text.secondary">Statement as at {statement.statementDate}. No monthly interest is charged on this special loan.</Typography>
         </Stack>}
