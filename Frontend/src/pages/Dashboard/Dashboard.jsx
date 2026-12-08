@@ -739,8 +739,8 @@ export default function Dashboard() {
         >
           <StatCard
             title="Total Loans"
-            value={loans.length}
-            subtitle="All recorded loans"
+            value={activeLoans.length}
+            subtitle="Active loans only"
             icon={
               <AccountBalanceWalletIcon />
             }
