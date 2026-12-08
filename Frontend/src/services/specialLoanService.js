@@ -10,7 +10,21 @@ export async function getSpecialLoans() {
     .select("*")
     .order("created_at", { ascending: false });
   fail(error, "Unable to load special loans.");
-  return data || [];
+  const loans = data || [];
+  if (!loans.length) return loans;
+  const { data: payments, error: paymentError } = await supabase
+    .from("special_loan_payments")
+    .select("special_loan_id")
+    .in("special_loan_id", loans.map((loan) => loan.id));
+  fail(paymentError, "Unable to load special-loan payment counts.");
+  const paymentCounts = (payments || []).reduce((counts, payment) => {
+    counts[payment.special_loan_id] = (counts[payment.special_loan_id] || 0) + 1;
+    return counts;
+  }, {});
+  return loans.map((loan) => ({
+    ...loan,
+    payment_count: paymentCounts[loan.id] || 0,
+  }));
 }
 
 export async function createSpecialLoan({
@@ -67,11 +81,6 @@ export async function getSpecialLoanStatement(specialLoanId) {
     .from("special_loan_payments").select("*").eq("special_loan_id", specialLoanId)
     .order("payment_date", { ascending: true }).order("created_at", { ascending: true });
   fail(paymentError, "Unable to load special-loan payment history.");
-  const today = new Date();
-  const start = new Date(loan.start_date || loan.created_at);
-  const elapsed = Math.max(0,
-    (today.getFullYear() - start.getFullYear()) * 12 + today.getMonth() - start.getMonth()
-  );
   let runningBalance = Number(loan.opening_balance || 0);
   const chronologicalPayments = (payments || []).map((payment) => {
     runningBalance = Math.max(0, Math.round((runningBalance - Number(payment.amount || 0)) * 100) / 100);
@@ -82,7 +91,7 @@ export async function getSpecialLoanStatement(specialLoanId) {
     payments: chronologicalPayments,
     closingBalance: Number(loan.current_balance || 0),
     remainingMonths: loan.loan_status === "Completed"
-      ? 0 : Math.max(0, Number(loan.period_months || 0) - elapsed),
+      ? 0 : Math.max(0, Number(loan.period_months || 0) - chronologicalPayments.length),
     statementDate: today.toISOString().slice(0, 10),
   };
 }
