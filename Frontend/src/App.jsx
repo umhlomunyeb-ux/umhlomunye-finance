@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 import Login from "./pages/Login/Login";
@@ -42,22 +42,8 @@ export default function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/update-information/:token" element={<CustomerInformationUpdate />} />
 
-          <Route
-            path="/sign-agreement/:token"
-            element={<SignAgreement />}
-          />
-
-          <Route
-            path="/sign-agreement/offline/:agreementId"
-            element={<SignAgreement />}
-          />
-
-          <Route
-            path="/verify-statement/:token"
-            element={<VerifyStatement />}
-          />
-
-<Route path="*" element={<Navigate to="/" replace />} />
+          
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
     </>
