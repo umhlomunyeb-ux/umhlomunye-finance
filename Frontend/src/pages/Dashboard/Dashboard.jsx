@@ -203,6 +203,12 @@ export default function Dashboard() {
   const [error, setError] =
     useState("");
 
+  const [lastUpdated, setLastUpdated] =
+    useState(null);
+
+  const [refreshing, setRefreshing] =
+    useState(false);
+
   const [userName, setUserName] =
     useState("User");
 
@@ -369,6 +375,8 @@ export default function Dashboard() {
             []
         );
 
+        setLastUpdated(new Date());
+
 
       } catch (err) {
         console.error(
@@ -384,6 +392,15 @@ export default function Dashboard() {
         setLoading(false);
       }
     }, []);
+
+  const refreshDashboard = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await loadDashboard();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [loadDashboard]);
 
   useEffect(() => {
     loadDashboard();
@@ -678,7 +695,20 @@ export default function Dashboard() {
           >
             Welcome, {userName}
           </Typography>
+          <Typography variant="caption" color="text.secondary">
+            {lastUpdated
+              ? `Last updated: ${lastUpdated.toLocaleString("en-ZA", { dateStyle: "medium", timeStyle: "short" })}`
+              : "Dashboard data has not refreshed yet"}
+          </Typography>
         </Box>
+        <Button
+          variant="outlined"
+          onClick={refreshDashboard}
+          disabled={refreshing}
+          startIcon={refreshing ? <CircularProgress size={16} /> : undefined}
+        >
+          {refreshing ? "Refreshing..." : "Refresh"}
+        </Button>
       </Stack>
 
       {/* ERROR */}
