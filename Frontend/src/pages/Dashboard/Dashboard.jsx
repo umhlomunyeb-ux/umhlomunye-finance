@@ -197,6 +197,8 @@ export default function Dashboard() {
   const [transactions, setTransactions] =
     useState([]);
 
+  const [specialLoans, setSpecialLoans] = useState([]);
+
   const [loading, setLoading] =
     useState(true);
 
@@ -321,6 +323,7 @@ export default function Dashboard() {
         const [
           loansResult,
           transactionsResult,
+          specialLoansResult,
         ] = await Promise.all([
           supabase
             .from("loans")
@@ -343,6 +346,8 @@ export default function Dashboard() {
               }
             ),
 
+          supabase.from("special_loans").select("id,special_loan_number,borrower_name,current_balance,period_months,start_date,created_at,loan_status,include_in_dashboard").eq("include_in_dashboard", true).eq("loan_status", "Active"),
+
           supabase
             .from(
               "loan_transactions"
@@ -361,6 +366,8 @@ export default function Dashboard() {
           throw loansResult.error;
         }
 
+        if (specialLoansResult.error) throw specialLoansResult.error;
+
         if (
           transactionsResult.error
         ) {
@@ -375,6 +382,7 @@ export default function Dashboard() {
           transactionsResult.data ||
             []
         );
+        setSpecialLoans(specialLoansResult.data || []);
 
         setLastUpdated(new Date());
 
@@ -500,7 +508,9 @@ export default function Dashboard() {
       [loans]
     );
 
-  const specialLoanBalance = useMemo(() => specialLoans.reduce((sum, loan) => sum + Number(loan.current_balance || 0), 0), [specialLoans]);\n\n  const specialLoanBalance = useMemo(() => specialLoans.reduce((sum, loan) => sum + Number(loan.current_balance || 0), 0), [specialLoans]);\n\n  const totalDisbursed =
+  const specialLoanBalance = useMemo(() => specialLoans.reduce((sum, loan) => sum + Number(loan.current_balance || 0), 0), [specialLoans]);\n\n  const specialLoanBalance = useMemo(() => specialLoans.reduce((sum, loan) => sum + Number(loan.current_balance || 0), 0), [specialLoans]);\n\n  const specialLoanBalance = useMemo(() => specialLoans.reduce((sum, loan) => sum + Number(loan.current_balance || 0), 0), [specialLoans]);
+
+  const totalDisbursed =
     useMemo(
       () =>
         activeLoans.reduce(
