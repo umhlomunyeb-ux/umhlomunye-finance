@@ -817,7 +817,7 @@ export default function Dashboard() {
           }}
         >
           <StatCard
-            title="Contracted Interest"
+            title="Expected Interest"
             value={money(
               totalInterest
             )}
