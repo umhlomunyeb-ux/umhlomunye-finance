@@ -58,7 +58,7 @@ async function getLogoAccentColor(src) {
     return Math.max(...avg)-Math.min(...avg)<18?fallback:avg;
   } catch { return fallback; }
 }
-async function drawSpecialLoanStatementHeader(pdf) {
+async function drawSpecialLoanStatementHeader(pdf, loan) {
   const settings=await getSystemSettings();
   const logo=await imageUrlToDataUrl(settings?.company_logo_url||"");
   const accent=await getLogoAccentColor(logo);
@@ -117,7 +117,7 @@ export default function SpecialLoans() {
     try {
       const {loan,payments,closingBalance,remainingMonths:remaining,statementDate}=statement;
       const pdf=new jsPDF();
-      const {contentStartY,accent}=await drawSpecialLoanStatementHeader(pdf);
+      const {contentStartY,accent}=await drawSpecialLoanStatementHeader(pdf, loan);
       pdf.setFont("helvetica","bold");pdf.setFontSize(15);pdf.setTextColor(...accent);
       pdf.text("SPECIAL LOAN STATEMENT",14,contentStartY);
       pdf.setTextColor(0,0,0);pdf.setFont("helvetica","normal");pdf.setFontSize(9);
