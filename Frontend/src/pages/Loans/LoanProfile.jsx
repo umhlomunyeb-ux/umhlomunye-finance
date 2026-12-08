@@ -1473,8 +1473,6 @@ export default function LoanProfile() {
                   loan_id:
                     loan.id,
 
-                  agreement_id: null,
-
                   document_type:
                     "Loan Statement",
 
@@ -1776,8 +1774,6 @@ export default function LoanProfile() {
                 loan_id:
                   loan.id,
 
-                agreement_id: null,
-
                 document_type:
                   "Paid-Up Letter",
 
@@ -1998,7 +1994,6 @@ export default function LoanProfile() {
               .insert({
                 customer_id: loan.customer_id,
                 loan_id: loan.id,
-                agreement_id: null,
                 document_type: "Settlement Letter",
                 document_category: "LOAN",
                 document_name: fileName,
