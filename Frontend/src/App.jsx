@@ -20,6 +20,7 @@ import CustomerInformationUpdate from "./pages/Public/CustomerInformationUpdate"
 import CustomerProfile from "./pages/Customers/CustomerProfile";
 import { Toaster } from "react-hot-toast";
 import VerifyStatement from "./pages/Public/VerifyStatement";
+import VerifySpecialLoanStatement from "./pages/Public/VerifySpecialLoanStatement";
 import TestEmail from "./pages/TestEmail";
 
 
@@ -47,6 +48,7 @@ export default function App() {
             path="/verify-statement/:token"
             element={<VerifyStatement />}
           />
+          <Route path="/verify-special-loan/:token" element={<VerifySpecialLoanStatement />} />
 
                       <Route 
               path="/mobile" 
