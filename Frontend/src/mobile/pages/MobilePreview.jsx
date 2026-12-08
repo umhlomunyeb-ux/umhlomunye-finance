@@ -46,9 +46,9 @@ export default function MobilePreview(){
  async function logout(){const {error}=await signOut();if(error)setError(error.message||"Unable to log out.");else navigate("/mobile/login",{replace:true});}
  if(loading)return <Box sx={{minHeight:"100dvh",display:"grid",placeItems:"center"}}><CircularProgress/></Box>;
  return <Box sx={{minHeight:"100dvh",bgcolor:"#f4f6f8",pb:10}}><Box sx={{bgcolor:"#102a43",color:"white",px:2,py:2.5,borderBottomLeftRadius:22,borderBottomRightRadius:22}}><Stack direction="row" alignItems="center" spacing={1.5}>{logo?<Box component="img" src={logo} alt={company} sx={{width:48,height:48,objectFit:"contain",bgcolor:"white",borderRadius:2,p:.5}}/>:<AccountBalanceWalletIcon sx={{fontSize:42}}/>}<Box sx={{flex:1,minWidth:0}}><Typography fontWeight={800} fontSize={18}>{company}</Typography><Typography variant="caption" sx={{opacity:.8}}>Welcome, {userName}</Typography></Box><Button color="inherit" variant="outlined" size="small" startIcon={<LogoutIcon/>} onClick={logout}>Log out</Button></Stack></Box><Box sx={{maxWidth:760,mx:"auto",p:2}}><Typography variant="h5" fontWeight={800} sx={{mb:2,color:"#102a43"}}>Dashboard</Typography>{error&&<Alert severity="error" sx={{mb:2}}>{error}</Alert>}<Box sx={{display:"grid",gridTemplateColumns:{xs:"1fr 1fr",sm:"repeat(2,1fr)"},gap:1.5}}>
- <Tile title="Total Loans" value={active.length+includedSpecialLoans.length} subtitle="Active loans only" icon={<AccountBalanceWalletIcon/>}/>
- <Tile title="Portfolio Balance" value={money(balance)} subtitle="Outstanding active balance" icon={<TrendingUpIcon/>}/>
- <Tile title="Total Paid" value={money(paid)} subtitle="Payments received this month" icon={<PaymentsIcon/>}/>
+ <Tile title="Total Loans" value={active.length+includedSpecialLoans.length} subtitle="Active standard and included special loans" icon={<AccountBalanceWalletIcon/>}/>
+ <Tile title="Portfolio Balance" value={money(balance)} subtitle="Outstanding standard and included special-loan balance" icon={<TrendingUpIcon/>}/>
+ <Tile title="Total Paid" value={money(paid)} subtitle="Standard and included special-loan payments this month" icon={<PaymentsIcon/>}/>
  <Tile title="Total Principal Disbursed" value={money(totalDisbursed)} subtitle="Total principal issued" icon={<AccountBalanceWalletIcon/>}/>
  <Tile title="Expected Interest" value={money(interest)} subtitle="Expected interest on active loans only" icon={<TrendingUpIcon/>}/>
  <Tile title="Repayments Received" value={money(repaymentsReceived)} subtitle="Payments received from borrowers" icon={<PaymentsIcon/>}/>
