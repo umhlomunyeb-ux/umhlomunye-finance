@@ -159,31 +159,6 @@ function buildEmailContent(data: EmailRequest) {
       </table>
 
       <p>
-        Your loan agreement is ready for review and acceptance.
-      </p>
-
-      <p>
-        Please use the button below to review your agreement.
-      </p>
-
-      <p style="text-align:center;margin:30px 0;">
-        <a
-          href="${escapeHtml(data.agreementUrl)}"
-          style="
-            display:inline-block;
-            padding:14px 24px;
-            background:#0b1f3a;
-            color:#ffffff;
-            text-decoration:none;
-            border-radius:6px;
-            font-weight:bold;
-          "
-        >
-          Review & Accept Loan Agreement
-        </a>
-      </p>
-
-      <p>
         If you did not apply for this loan, please contact
         Umhlomunye Finance immediately.
       </p>
