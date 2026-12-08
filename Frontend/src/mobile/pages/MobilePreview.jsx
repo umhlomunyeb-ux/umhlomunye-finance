@@ -31,7 +31,7 @@ export default function MobilePreview(){
  const totalDisbursed=useMemo(()=>loans.reduce((s,l)=>s+Number(l.principal_amount||0),0),[loans]);
  const balance=useMemo(()=>active.reduce((s,l)=>s+Number(l.current_balance||0),0),[active]);
  const paid=useMemo(()=>loans.reduce((s,l)=>s+Number(l.total_paid||0),0),[loans]);
- const interest=useMemo(()=>loans.reduce((s,l)=>s+Number(l.interest_amount||0),0),[loans]);
+ const interest=useMemo(()=>active.reduce((s,l)=>s+Number(l.interest_amount||0),0),[active]);
  const paymentTransactions=useMemo(()=>transactions.filter(t=>String(t.transaction_type||"").toLowerCase()==="payment"),[transactions]);
  const repaymentsReceived=useMemo(()=>paymentTransactions.reduce((s,t)=>s+Number(t.credit||0),0),[paymentTransactions]);
  const interestCollected=useMemo(()=>paymentTransactions.reduce((s,t)=>s+Number(t.interest_paid||0),0),[paymentTransactions]);
@@ -42,7 +42,7 @@ export default function MobilePreview(){
  <Tile title="Portfolio Balance" value={money(balance)} subtitle="Outstanding active balance" icon={<TrendingUpIcon/>}/>
  <Tile title="Total Paid" value={money(paid)} subtitle="All recorded repayments" icon={<PaymentsIcon/>}/>
  <Tile title="Total Principal Disbursed" value={money(totalDisbursed)} subtitle="Total principal issued" icon={<AccountBalanceWalletIcon/>}/>
- <Tile title="Expected Interest" value={money(interest)} subtitle="Total interest on recorded loans" icon={<TrendingUpIcon/>}/>
+ <Tile title="Expected Interest" value={money(interest)} subtitle="Expected interest on active loans only" icon={<TrendingUpIcon/>}/>
  <Tile title="Repayments Received" value={money(repaymentsReceived)} subtitle="Payments received from borrowers" icon={<PaymentsIcon/>}/>
  <Tile title="Interest Collected" value={money(interestCollected)} subtitle="Payments allocated to accrued interest first" icon={<TrendingUpIcon/>}/>
  </Box></Box><MobileBottomNavigation/></Box>;
