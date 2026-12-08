@@ -580,7 +580,6 @@ export default function LoanProfile() {
 
   const [loan, setLoan] = useState(null);
   const [customer, setCustomer] = useState(null);
-  const [agreement, setAgreement] = useState(null);
   const [documents, setDocuments] = useState([]);
   const [transactions, setTransactions] = useState([]);
 
@@ -621,33 +620,6 @@ export default function LoanProfile() {
   const isPaidUp = useMemo(
     () => currentLoanBalance <= 0,
     [currentLoanBalance]
-  );
-
-  const agreementStatus = useMemo(
-    () =>
-      String(
-        agreement?.status || ""
-      )
-        .trim()
-        .toLowerCase(),
-    [agreement]
-  );
-
-  const isAgreementPending = useMemo(
-    () =>
-      agreementStatus === "pending",
-    [agreementStatus]
-  );
-
-  const isAgreementSigned = useMemo(
-    () =>
-      agreementStatus === "signed",
-    [agreementStatus]
-  );
-
-  const hasAgreement = useMemo(
-    () => Boolean(agreement?.id),
-    [agreement]
   );
 
   const safeLoanNumber = useMemo(
@@ -708,35 +680,6 @@ export default function LoanProfile() {
           false
         );
       }
-    },
-    []
-  );
-
-  const loadAgreement = useCallback(
-    async (loanId) => {
-      if (!loanId) return null;
-
-      const {
-        data,
-        error: agreementError,
-      } = await supabase
-        .from("loan_agreements")
-        .select("*")
-        .eq("loan_id", loanId)
-        .maybeSingle();
-
-      if (agreementError) {
-        console.error(
-          "LOAD AGREEMENT ERROR:",
-          agreementError
-        );
-
-        throw agreementError;
-      }
-
-      setAgreement(data || null);
-
-      return data || null;
     },
     []
   );
@@ -889,14 +832,6 @@ export default function LoanProfile() {
           await loadTransactions(id);
 
         try {
-          await loadAgreement(id);
-        } catch (agreementError) {
-          console.error(
-            agreementError
-          );
-        }
-
-        try {
           await loadDocuments(
             id,
             loanData.customer_id
@@ -948,7 +883,6 @@ export default function LoanProfile() {
     },
     [
       id,
-      loadAgreement,
       loadDocuments,
       loadTransactions,
     ]
@@ -1541,9 +1475,7 @@ export default function LoanProfile() {
                   loan_id:
                     loan.id,
 
-                  agreement_id:
-                    agreement?.id ||
-                    null,
+                  agreement_id: null,
 
                   document_type:
                     "Loan Statement",
@@ -1589,7 +1521,6 @@ export default function LoanProfile() {
         }
       },
       [
-        agreement,
         generateStatementPdf,
         id,
         loadDocuments,
@@ -1847,9 +1778,7 @@ export default function LoanProfile() {
                 loan_id:
                   loan.id,
 
-                agreement_id:
-                  agreement?.id ||
-                  null,
+                agreement_id: null,
 
                 document_type:
                   "Paid-Up Letter",
@@ -1919,7 +1848,6 @@ export default function LoanProfile() {
         }
       },
       [
-        agreement,
         customer,
         id,
         isPaidUp,
@@ -2072,7 +2000,7 @@ export default function LoanProfile() {
               .insert({
                 customer_id: loan.customer_id,
                 loan_id: loan.id,
-                agreement_id: agreement?.id || null,
+                agreement_id: null,
                 document_type: "Settlement Letter",
                 document_category: "LOAN",
                 document_name: fileName,
@@ -2113,7 +2041,6 @@ export default function LoanProfile() {
         }
       },
       [
-        agreement,
         currentLoanBalance,
         customer,
         id,
@@ -2186,59 +2113,6 @@ export default function LoanProfile() {
       },
       [getDocumentUrl]
     );
-
-  const handleViewAgreement =
-    () => {
-      if (!agreement?.id) return;
-
-      const agreementDocument =
-        documents.find(
-          (document) =>
-            document.agreement_id ===
-              agreement.id &&
-            String(
-              document.document_type ||
-                ""
-            )
-              .toLowerCase()
-              .includes(
-                "agreement"
-              )
-        );
-
-      if (agreementDocument) {
-        handleOpenDocument(
-          agreementDocument
-        );
-
-        return;
-      }
-
-      const fallbackDocument =
-        documents.find(
-          (document) =>
-            String(
-              document.document_type ||
-                ""
-            )
-              .toLowerCase()
-              .includes(
-                "signed loan agreement"
-              )
-        );
-
-      if (fallbackDocument) {
-        handleOpenDocument(
-          fallbackDocument
-        );
-
-        return;
-      }
-
-      window.alert(
-        "Agreement document is not available yet."
-      );
-    };
 
   if (loading) {
     return (
@@ -2820,67 +2694,7 @@ export default function LoanProfile() {
                 }}
               >
 
-                <Button
-                  variant="outlined"
-                  startIcon={
-                    <PictureAsPdf />
-                  }
-                  onClick={
-                    handleOpenStatement
-                  }
-                  disabled={
-                    generatingStatement
-                  }
-                  sx={actionButtonSx}
-                >
-                  {generatingStatement
-                    ? "Opening..."
-                    : "View Statement"}
-                </Button>
-
-                <Button
-                  variant="outlined"
-                  startIcon={
-                    <Download />
-                  }
-                  onClick={
-                    handlePrintStatement
-                  }
-                  disabled={
-                    generatingStatement
-                  }
-                  sx={actionButtonSx}
-                >
-                  {generatingStatement
-                    ? "Generating..."
-                    : "Download Statement"}
-                </Button>
-
-                <Button
-                  variant="outlined"
-                  startIcon={
-                    <Description />
-                  }
-                  onClick={() => {
-                    if (
-                      hasAgreement &&
-                      isAgreementPending
-                    ) {
-                      navigate(
-                        `/sign-agreement/offline/${agreement.id}`
-                      );
-                    }
-                  }}
-                  disabled={
-                    !hasAgreement ||
-                    !isAgreementPending
-                  }
-                  sx={actionButtonSx}
-                >
-                  Sign Agreement
-                </Button>
-
-                <Button
+<Button
                   variant="outlined"
                   startIcon={
                     <Verified />
@@ -2939,169 +2753,13 @@ export default function LoanProfile() {
                     <FolderOpen />
                   }
                   onClick={() =>
-                    setTab(3)
+                    setTab(2)
                   }
                   sx={actionButtonSx}
                 >
                   Documents
                 </Button>
               </Box>
-
-              <Divider
-                sx={{ my: 2.5 }}
-              />
-
-              <Box
-                sx={{
-                  display: "flex",
-                  flexWrap: "wrap",
-                  gap: 3,
-                  minWidth: 0,
-                }}
-              >
-                <Box
-                  sx={{ minWidth: 160 }}
-                >
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                  >
-                    Agreement
-                  </Typography>
-
-                  <Typography
-                    sx={{
-                      fontWeight: 700,
-                      overflowWrap:
-                        "anywhere",
-                    }}
-                  >
-                    {agreement
-                      ?.agreement_number ||
-                      "Not created"}
-                  </Typography>
-                </Box>
-
-                <Box
-                  sx={{ minWidth: 160 }}
-                >
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                  >
-                    Agreement Status
-                  </Typography>
-
-                  <Box>
-                    <Chip
-                      size="small"
-                      label={
-                        agreement?.status ||
-                        "Not available"
-                      }
-                      color={
-                        isAgreementSigned
-                          ? "success"
-                          : isAgreementPending
-                          ? "warning"
-                          : "default"
-                      }
-                      sx={{
-                        mt: 0.5,
-                        fontWeight: 700,
-                      }}
-                    />
-                  </Box>
-                </Box>
-
-                <Box
-                  sx={{ minWidth: 160 }}
-                >
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                  >
-                    Agreement Version
-                  </Typography>
-
-                  <Typography
-                    sx={{
-                      fontWeight: 700,
-                    }}
-                  >
-                    {agreement
-                      ?.agreement_version ||
-                      "-"}
-                  </Typography>
-                </Box>
-
-                {agreement?.signed_at && (
-                  <Box
-                    sx={{
-                      minWidth: 220,
-                    }}
-                  >
-                    <Typography
-                      variant="caption"
-                      color="text.secondary"
-                    >
-                      Signed
-                    </Typography>
-
-                    <Typography
-                      sx={{
-                        fontWeight: 700,
-                        overflowWrap:
-                          "anywhere",
-                      }}
-                    >
-                      {formatDateTime(
-                        agreement.signed_at
-                      )}
-                    </Typography>
-                  </Box>
-                )}
-              </Box>
-
-              {!hasAgreement && (
-                <Alert
-                  severity="info"
-                  sx={{ mt: 2 }}
-                >
-                  No loan agreement has
-                  been created for this
-                  loan yet.
-                </Alert>
-              )}
-
-              {hasAgreement &&
-                isAgreementPending && (
-                  <Alert
-                    severity="warning"
-                    sx={{ mt: 2 }}
-                  >
-                    Agreement is pending
-                    customer acceptance.
-                    The customer can sign
-                    it on this computer
-                    using the{" "}
-                    <strong>
-                      Sign Agreement
-                    </strong>{" "}
-                    button.
-                  </Alert>
-                )}
-
-              {hasAgreement &&
-                isAgreementSigned && (
-                  <Alert
-                    severity="success"
-                    sx={{ mt: 2 }}
-                  >
-                    This loan agreement
-                    has been signed.
-                  </Alert>
-                )}
 
               {!isPaidUp && (
                 <Alert
@@ -3167,13 +2825,7 @@ export default function LoanProfile() {
                 label="Statement"
               />
 
-              <Tab
-                icon={<Description />}
-                iconPosition="start"
-                label="Agreement"
-              />
-
-              <Tab
+<Tab
                 icon={<FolderOpen />}
                 iconPosition="start"
                 label="Documents"
@@ -3827,257 +3479,8 @@ export default function LoanProfile() {
               </Box>
             )}
 
-            {/* AGREEMENT */}
+            {/* DOCUMENTS */}            {/* DOCUMENTS */}
             {tab === 2 && (
-              <Box sx={{ p: 2.5 }}>
-                <Typography
-                  variant="h6"
-                  sx={{
-                    fontWeight: 800,
-                    mb: 2,
-                  }}
-                >
-                  Loan Agreement
-                </Typography>
-
-                {!agreement ? (
-                  <Alert severity="info">
-                    No agreement has been
-                    created for this loan.
-                  </Alert>
-                ) : (
-                  <Card
-                    elevation={0}
-                    sx={{
-                      border: "1px solid",
-                      borderColor:
-                        "divider",
-                    }}
-                  >
-                    <CardContent>
-                      <Grid
-                        container
-                        spacing={2}
-                      >
-                        <Grid
-                          item
-                          xs={12}
-                          sm={6}
-                        >
-                          <Typography
-                            variant="caption"
-                            color="text.secondary"
-                          >
-                            Agreement Number
-                          </Typography>
-
-                          <Typography
-                            sx={{
-                              fontWeight: 800,
-                            }}
-                          >
-                            {agreement.agreement_number ||
-                              "-"}
-                          </Typography>
-                        </Grid>
-
-                        <Grid
-                          item
-                          xs={12}
-                          sm={6}
-                        >
-                          <Typography
-                            variant="caption"
-                            color="text.secondary"
-                          >
-                            Version
-                          </Typography>
-
-                          <Typography
-                            sx={{
-                              fontWeight: 800,
-                            }}
-                          >
-                            {agreement.agreement_version ||
-                              "-"}
-                          </Typography>
-                        </Grid>
-
-                        <Grid
-                          item
-                          xs={12}
-                          sm={6}
-                        >
-                          <Typography
-                            variant="caption"
-                            color="text.secondary"
-                          >
-                            Status
-                          </Typography>
-
-                          <Box
-                            sx={{ mt: 0.5 }}
-                          >
-                            <Chip
-                              label={
-                                agreement.status ||
-                                "Unknown"
-                              }
-                              color={
-                                isAgreementSigned
-                                  ? "success"
-                                  : isAgreementPending
-                                  ? "warning"
-                                  : "default"
-                              }
-                            />
-                          </Box>
-                        </Grid>
-
-                        <Grid
-                          item
-                          xs={12}
-                          sm={6}
-                        >
-                          <Typography
-                            variant="caption"
-                            color="text.secondary"
-                          >
-                            Generated
-                          </Typography>
-
-                          <Typography
-                            sx={{
-                              fontWeight: 700,
-                            }}
-                          >
-                            {formatDateTime(
-                              agreement.generated_at ||
-                                agreement.created_at
-                            )}
-                          </Typography>
-                        </Grid>
-
-                        {agreement.accepted_at && (
-                          <Grid
-                            item
-                            xs={12}
-                            sm={6}
-                          >
-                            <Typography
-                              variant="caption"
-                              color="text.secondary"
-                            >
-                              Accepted
-                            </Typography>
-
-                            <Typography
-                              sx={{
-                                fontWeight: 700,
-                              }}
-                            >
-                              {formatDateTime(
-                                agreement.accepted_at
-                              )}
-                            </Typography>
-                          </Grid>
-                        )}
-
-                        {agreement.signed_at && (
-                          <Grid
-                            item
-                            xs={12}
-                            sm={6}
-                          >
-                            <Typography
-                              variant="caption"
-                              color="text.secondary"
-                            >
-                              Signed
-                            </Typography>
-
-                            <Typography
-                              sx={{
-                                fontWeight: 700,
-                              }}
-                            >
-                              {formatDateTime(
-                                agreement.signed_at
-                              )}
-                            </Typography>
-                          </Grid>
-                        )}
-                      </Grid>
-
-                      <Divider
-                        sx={{
-                          my: 2.5,
-                        }}
-                      />
-
-                      <Stack
-                        direction={{
-                          xs: "column",
-                          sm: "row",
-                        }}
-                        spacing={1.5}
-                      >
-                        <Button
-                          variant="contained"
-                          startIcon={
-                            <Description />
-                          }
-                          onClick={() => {
-                            if (
-                              isAgreementPending &&
-                              agreement.id
-                            ) {
-                              navigate(
-                                `/sign-agreement/offline/${agreement.id}`
-                              );
-                            }
-                          }}
-                          disabled={
-                            !isAgreementPending
-                          }
-                          sx={{
-                            textTransform:
-                              "none",
-                            fontWeight: 700,
-                          }}
-                        >
-                          Sign Agreement on
-                          This Computer
-                        </Button>
-
-                        <Button
-                          variant="outlined"
-                          startIcon={
-                            <OpenInNew />
-                          }
-                          onClick={
-                            handleViewAgreement
-                          }
-                          disabled={
-                            !isAgreementSigned
-                          }
-                          sx={{
-                            textTransform:
-                              "none",
-                            fontWeight: 700,
-                          }}
-                        >
-                          View Signed Agreement
-                        </Button>
-                      </Stack>
-                    </CardContent>
-                  </Card>
-                )}
-              </Box>
-            )}
-
-            {/* DOCUMENTS */}
-            {tab === 3 && (
               <Box sx={{ p: 2.5 }}>
                 <Stack
                   direction={{
