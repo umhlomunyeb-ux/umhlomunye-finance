@@ -198,6 +198,7 @@ export default function Dashboard() {
     useState([]);
 
   const [specialLoans, setSpecialLoans] = useState([]);
+  const [specialPayments, setSpecialPayments] = useState([]);
 
   const [loading, setLoading] =
     useState(true);
@@ -324,6 +325,7 @@ export default function Dashboard() {
           loansResult,
           transactionsResult,
           specialLoansResult,
+          specialPaymentsResult,
         ] = await Promise.all([
           supabase
             .from("loans")
@@ -348,6 +350,8 @@ export default function Dashboard() {
 
           supabase.from("special_loans").select("id,special_loan_number,borrower_name,current_balance,period_months,start_date,created_at,loan_status,include_in_dashboard").eq("loan_status", "Active"),
 
+          supabase.from("special_loan_payments").select("special_loan_id,amount,payment_date"),
+
           supabase
             .from(
               "loan_transactions"
@@ -367,6 +371,7 @@ export default function Dashboard() {
         }
 
         if (specialLoansResult.error) throw specialLoansResult.error;
+        if (specialPaymentsResult.error) throw specialPaymentsResult.error;
 
         if (
           transactionsResult.error
@@ -383,6 +388,7 @@ export default function Dashboard() {
             []
         );
         setSpecialLoans(specialLoansResult.data || []);
+        setSpecialPayments(specialPaymentsResult.data || []);
 
         setLastUpdated(new Date());
 
@@ -509,6 +515,8 @@ export default function Dashboard() {
     );
 
   const specialLoanBalance = useMemo(() => specialLoans.reduce((sum, loan) => sum + Number(loan.current_balance || 0), 0), [specialLoans]);
+  const includedSpecialLoans = useMemo(() => specialLoans.filter((loan) => loan.include_in_dashboard), [specialLoans]);
+  const includedSpecialLoanIds = useMemo(() => new Set(includedSpecialLoans.map((loan) => loan.id)), [includedSpecialLoans]);
 
   const specialRemainingSummary = useMemo(() => {
     const remaining = specialLoans.map((loan) => {
@@ -536,7 +544,7 @@ export default function Dashboard() {
           0
         ),
       [activeLoans]
-    );
+    ) + includedSpecialLoans.reduce((sum, loan) => sum + Number(loan.loan_amount || 0), 0);
 
   const activeBalance =
     useMemo(
@@ -551,7 +559,7 @@ export default function Dashboard() {
           0
         ),
       [activeLoans]
-    );
+    ) + includedSpecialLoans.reduce((sum, loan) => sum + Number(loan.current_balance || 0), 0);
 
   const totalPaid =
     useMemo(() => {
@@ -562,8 +570,10 @@ export default function Dashboard() {
           String(transaction.transaction_type || "").toLowerCase() === "payment" &&
           String(transaction.transaction_date || "").slice(0, 7) === currentMonth
         )
-        .reduce((sum, transaction) => sum + Number(transaction.credit || 0), 0);
-    }, [transactions]);
+        .reduce((sum, transaction) => sum + Number(transaction.credit || 0), 0)
+        + specialPayments.filter((payment) => String(payment.payment_date || "").slice(0, 7) === currentMonth && includedSpecialLoanIds.has(payment.special_loan_id))
+          .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+    }, [transactions, specialPayments, includedSpecialLoanIds]);
 
   const totalInterest =
     useMemo(
@@ -762,7 +772,7 @@ export default function Dashboard() {
         >
           <StatCard
             title="Total Loans"
-            value={activeLoans.length}
+            value={activeLoans.length + includedSpecialLoans.length}
             subtitle="Active loans only"
             icon={
               <AccountBalanceWalletIcon />
