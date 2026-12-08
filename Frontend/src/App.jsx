@@ -10,6 +10,7 @@ import Reports from "./pages/Reports/Reports";
 import Settings from "./pages/Settings/Settings";
 import Documents from "./pages/Documents/Documents";
 import LoanProfile from "./pages/Loans/LoanProfile";
+import SpecialLoans from "./pages/SpecialLoans/SpecialLoans";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import MainLayout from "./components/layout/MainLayout";
 
