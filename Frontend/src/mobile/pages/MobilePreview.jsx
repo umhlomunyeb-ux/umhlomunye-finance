@@ -13,13 +13,13 @@ import MobileBottomNavigation from "../components/MobileBottomNavigation";
 const money=v=>`R${Number(v||0).toLocaleString("en-ZA",{minimumFractionDigits:2,maximumFractionDigits:2})}`;
 function Tile({title,value,subtitle,icon,onClick}){return <Card onClick={onClick} sx={{height:"100%",borderRadius:3,cursor:onClick?"pointer":"default",border:"1px solid",borderColor:"divider"}}><CardContent sx={{p:2}}><Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}><Box sx={{minWidth:0}}><Typography color="text.secondary" variant="body2">{title}</Typography><Typography variant="h5" fontWeight={800} sx={{mt:1,overflowWrap:"anywhere"}}>{value}</Typography><Typography color="text.secondary" variant="caption">{subtitle}</Typography></Box><Box sx={{bgcolor:"action.hover",borderRadius:2,p:1,display:"flex"}}>{icon}</Box></Stack></CardContent></Card>}
 export default function MobilePreview(){
- const navigate=useNavigate();const [loans,setLoans]=useState([]),[transactions,setTransactions]=useState([]);
+ const navigate=useNavigate();const [loans,setLoans]=useState([]),[transactions,setTransactions]=useState([]),[specialLoans,setSpecialLoans]=useState([]);
  const [userName,setUserName]=useState("Administrator"),[company,setCompany]=useState("Umhlomunye Finance"),[logo,setLogo]=useState("");
  const [loading,setLoading]=useState(true),[error,setError]=useState("");
  const load=useCallback(async()=>{setError("");try{const results=await Promise.all([
  supabase.from("loans").select("id,principal_amount,current_balance,total_paid,interest_amount,loan_status,is_deleted,created_at").eq("is_deleted",false).order("created_at",{ascending:false}),
  supabase.from("loan_transactions").select("transaction_type,credit,interest_paid,transaction_date").order("transaction_date",{ascending:false}),
- supabase.from("special_loans").select("id,special_loan_number,borrower_name,current_balance,period_months,start_date,created_at,loan_status").eq("include_in_dashboard",true).eq("loan_status","Active"),
+ supabase.from("special_loans").select("id,special_loan_number,borrower_name,current_balance,period_months,start_date,created_at,loan_status").eq("loan_status","Active"),
  ]);
  const [loanResult,transactionResult,specialResult]=results;
  const failures=[];
@@ -30,7 +30,7 @@ export default function MobilePreview(){
  }catch(e){console.error("Mobile dashboard:",e);setError(e?.message||"Unable to load dashboard tiles.");}finally{setLoading(false);}},[]);
  useEffect(()=>{let active=true;Promise.all([getCurrentUserProfile(),getSystemSettings()]).then(([p,s])=>{if(!active)return;setUserName(p?.full_name?.trim()||p?.username||"Administrator");setCompany(s?.company_name||"Umhlomunye Finance");setLogo(s?.company_logo_url||"");}).catch(e=>console.error("Mobile dashboard header:",e));load();const ch=supabase.channel("mobile-lms-dashboard").on("postgres_changes",{event:"*",schema:"public",table:"loans"},load).on("postgres_changes",{event:"*",schema:"public",table:"loan_transactions"},load).subscribe();const timer=setInterval(load,30000);return()=>{active=false;clearInterval(timer);supabase.removeChannel(ch);};},[load]);
  const specialBalance=useMemo(()=>specialLoans.reduce((s,l)=>s+Number(l.current_balance||0),0),[specialLoans]);
- const specialRemainingSummary=useMemo(()=>specialLoans.map(l=>{const start=new Date(l.start_date||l.created_at);const now=new Date();const elapsed=Math.max(0,(now.getFullYear()-start.getFullYear())*12+now.getMonth()-start.getMonth());return `${l.borrower_name}: ${Math.max(0,Number(l.period_months||0)-elapsed)} months left`;}).join(" · ")||"No active special loans",[specialLoans]);
+ const specialRemainingSummary=useMemo(()=>{const remaining=specialLoans.map(l=>{const start=new Date(l.start_date||l.created_at);const now=new Date();const elapsed=Math.max(0,(now.getFullYear()-start.getFullYear())*12+now.getMonth()-start.getMonth());return Math.max(0,Number(l.period_months||0)-elapsed);});if(!remaining.length)return "0 months";const min=Math.min(...remaining),max=Math.max(...remaining);return min===max?`${min} months`:`${min}–${max} months across active special loans`;},[specialLoans]);
  const active=useMemo(()=>loans.filter(l=>String(l.loan_status||"").toLowerCase()==="active"&&!l.is_deleted),[loans]);
  const totalDisbursed=useMemo(()=>loans.reduce((s,l)=>s+Number(l.principal_amount||0),0),[loans]);
  const balance=useMemo(()=>active.reduce((s,l)=>s+Number(l.current_balance||0),0),[active]);
