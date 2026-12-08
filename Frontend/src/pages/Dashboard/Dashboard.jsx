@@ -39,7 +39,7 @@ import {
   localApiUrl,
 } from "../../config/appMode";
 
-import { getCurrentUserProfile, isCurrentUserAdmin } from "../../services/userService";
+import { getCurrentUserProfile } from "../../services/userService";
 import { getSystemSettings } from "../../services/settingsService";
 
 function money(value) {
