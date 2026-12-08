@@ -503,7 +503,7 @@ export default function Dashboard() {
   const totalDisbursed =
     useMemo(
       () =>
-        loans.reduce(
+        activeLoans.reduce(
           (sum, loan) =>
             sum +
             Number(
@@ -512,7 +512,7 @@ export default function Dashboard() {
             ),
           0
         ),
-      [loans]
+      [activeLoans]
     );
 
   const activeBalance =
