@@ -25,6 +25,7 @@ import TestEmail from "./pages/TestEmail";
 
 import MobileLanding from "./mobile/pages/MobileLanding";
 import MobilePreview from "./mobile/pages/MobilePreview";
+import MobileOperations from "./mobile/pages/MobileOperations";
 import MobileLogin from "./mobile/pages/MobileLogin";
 import MobileAdminRoute from "./routes/MobileAdminRoute";
 
@@ -53,6 +54,8 @@ export default function App() {
 
             <Route path="/mobile/login" element={<MobileLogin />} />
             <Route path="/mobile/preview" element={<ProtectedRoute><MobileAdminRoute><MobilePreview /></MobileAdminRoute></ProtectedRoute>} />
+            <Route path="/mobile/loans" element={<ProtectedRoute><MobileAdminRoute><MobileOperations /></MobileAdminRoute></ProtectedRoute>} />
+            <Route path="/mobile/repayments" element={<ProtectedRoute><MobileAdminRoute><MobileOperations /></MobileAdminRoute></ProtectedRoute>} />
 
 
           {/* DESKTOP PROTECTED SYSTEM */}
