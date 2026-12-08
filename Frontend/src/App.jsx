@@ -87,6 +87,8 @@ export default function App() {
               element={<Loans />}
             />
 
+            <Route path="/special-loans" element={<SpecialLoans />} />
+
             <Route
               path="/repayments"
               element={<Repayments />}
