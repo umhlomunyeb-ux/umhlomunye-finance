@@ -18,16 +18,19 @@ export default function MobilePreview(){
  const [loading,setLoading]=useState(true),[error,setError]=useState("");
  const load=useCallback(async()=>{setError("");try{const results=await Promise.all([
  supabase.from("loans").select("id,principal_amount,current_balance,total_paid,interest_amount,loan_status,is_deleted,created_at").eq("is_deleted",false).order("created_at",{ascending:false}),
- supabase.from("loan_transactions").select("transaction_type,credit,interest_paid,transaction_date").order("transaction_date",{ascending:false}),\n supabase.from("special_loans").select("id,special_loan_number,borrower_name,current_balance,period_months,start_date,created_at,loan_status").eq("include_in_dashboard",true).eq("loan_status","Active"),
+ supabase.from("loan_transactions").select("transaction_type,credit,interest_paid,transaction_date").order("transaction_date",{ascending:false}),
+ supabase.from("special_loans").select("id,special_loan_number,borrower_name,current_balance,period_months,start_date,created_at,loan_status").eq("include_in_dashboard",true).eq("loan_status","Active"),
  ]);
  const [loanResult,transactionResult,specialResult]=results;
  const failures=[];
  if(loanResult.error){console.error("Mobile dashboard loans:",loanResult.error);failures.push("loans");setLoans([]);}else setLoans(loanResult.data||[]);
- if(transactionResult.error){console.error("Mobile dashboard transactions:",transactionResult.error);failures.push("repayments");setTransactions([]);}else setTransactions(transactionResult.data||[]);\n if(specialResult.error){console.error("Mobile special loans:",specialResult.error);failures.push("special loans");setSpecialLoans([]);}else setSpecialLoans(specialResult.data||[]);
+ if(transactionResult.error){console.error("Mobile dashboard transactions:",transactionResult.error);failures.push("repayments");setTransactions([]);}else setTransactions(transactionResult.data||[]);
+ if(specialResult.error){console.error("Mobile special loans:",specialResult.error);failures.push("special loans");setSpecialLoans([]);}else setSpecialLoans(specialResult.data||[]);
  if(failures.length)setError("Some dashboard information could not be loaded: "+failures.join(", ")+". Other available totals are still displayed.");
  }catch(e){console.error("Mobile dashboard:",e);setError(e?.message||"Unable to load dashboard tiles.");}finally{setLoading(false);}},[]);
  useEffect(()=>{let active=true;Promise.all([getCurrentUserProfile(),getSystemSettings()]).then(([p,s])=>{if(!active)return;setUserName(p?.full_name?.trim()||p?.username||"Administrator");setCompany(s?.company_name||"Umhlomunye Finance");setLogo(s?.company_logo_url||"");}).catch(e=>console.error("Mobile dashboard header:",e));load();const ch=supabase.channel("mobile-lms-dashboard").on("postgres_changes",{event:"*",schema:"public",table:"loans"},load).on("postgres_changes",{event:"*",schema:"public",table:"loan_transactions"},load).subscribe();const timer=setInterval(load,30000);return()=>{active=false;clearInterval(timer);supabase.removeChannel(ch);};},[load]);
- const specialBalance=useMemo(()=>specialLoans.reduce((s,l)=>s+Number(l.current_balance||0),0),[specialLoans]);\n const active=useMemo(()=>loans.filter(l=>String(l.loan_status||"").toLowerCase()==="active"&&!l.is_deleted),[loans]);
+ const specialBalance=useMemo(()=>specialLoans.reduce((s,l)=>s+Number(l.current_balance||0),0),[specialLoans]);
+ const active=useMemo(()=>loans.filter(l=>String(l.loan_status||"").toLowerCase()==="active"&&!l.is_deleted),[loans]);
  const totalDisbursed=useMemo(()=>loans.reduce((s,l)=>s+Number(l.principal_amount||0),0),[loans]);
  const balance=useMemo(()=>active.reduce((s,l)=>s+Number(l.current_balance||0),0),[active]);
  const paid=useMemo(()=>{const now=new Date();const month=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;return transactions.filter(t=>String(t.transaction_type||"").toLowerCase()==="payment"&&String(t.transaction_date||"").slice(0,7)===month).reduce((s,t)=>s+Number(t.credit||0),0);},[transactions]);
@@ -44,6 +47,7 @@ export default function MobilePreview(){
  <Tile title="Total Principal Disbursed" value={money(totalDisbursed)} subtitle="Total principal issued" icon={<AccountBalanceWalletIcon/>}/>
  <Tile title="Expected Interest" value={money(interest)} subtitle="Expected interest on active loans only" icon={<TrendingUpIcon/>}/>
  <Tile title="Repayments Received" value={money(repaymentsReceived)} subtitle="Payments received from borrowers" icon={<PaymentsIcon/>}/>
- <Tile title="Interest Collected" value={money(interestCollected)} subtitle="Interest collected this month" icon={<TrendingUpIcon/>}/>\n <Tile title="Special Loan Balance" value={money(specialBalance)} subtitle="Separate fixed-repayment balance" icon={<AccountBalanceWalletIcon/>} onClick={()=>navigate("/mobile/special-loans")}/>
+ <Tile title="Interest Collected" value={money(interestCollected)} subtitle="Interest collected this month" icon={<TrendingUpIcon/>}/>
+ <Tile title="Special Loan Balance" value={money(specialBalance)} subtitle="Separate fixed-repayment balance" icon={<AccountBalanceWalletIcon/>} onClick={()=>navigate("/mobile/special-loans")}/>
  </Box></Box><MobileBottomNavigation/></Box>;
 }
