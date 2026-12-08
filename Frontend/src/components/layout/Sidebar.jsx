@@ -15,14 +15,11 @@ import {
   Assessment,
   Settings,
   Logout,
-  AccountBalance,
   Description,
-  Paid,
 } from "@mui/icons-material";
 
 import { signOut } from "../../services/authService";
 import { getSystemSettings } from "../../services/settingsService";
-import { isCurrentUserAdmin } from "../../services/userService";
 
 const menu = [
   {
@@ -50,17 +47,7 @@ const menu = [
     icon: <Assessment />,
     path: "/reports",
   },
-  {
-    text: "Bank",
-    icon: <AccountBalance />,
-    path: "/bank",
-  },
-  {
-    text: "Investors",
-    icon: <Paid />,
-    path: "/investors",
-  },
-  {
+{
     text: "Settings",
     icon: <Settings />,
     path: "/settings",
@@ -76,14 +63,9 @@ export default function Sidebar() {
 
   const [companyShortName, setCompanyShortName] =
     useState("");
-  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     loadCompanySettings();
-    isCurrentUserAdmin().then(setIsAdmin).catch((error) => {
-      console.error("Sidebar role check error:", error);
-      setIsAdmin(false);
-    });
   }, []);
 
   async function loadCompanySettings() {
@@ -246,7 +228,7 @@ export default function Sidebar() {
           Main Menu
         </div>
 
-        {menu.filter((item) => item.path !== "/investors" || isAdmin).map((item) => {
+        {menu.map((item) => {
           const isActive =
             location.pathname ===
               item.path ||
