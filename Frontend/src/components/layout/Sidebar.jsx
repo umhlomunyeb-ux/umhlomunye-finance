@@ -11,7 +11,8 @@ import {
 import {
   Dashboard,
   People,
-  AccountBalanceWallet,\n  ReceiptLong,
+  AccountBalanceWallet,
+  ReceiptLong,
   Assessment,
   Settings,
   Logout,
