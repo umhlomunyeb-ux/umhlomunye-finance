@@ -772,7 +772,7 @@ export default function Dashboard() {
           <StatCard
             title="Total Loans"
             value={activeLoans.length + includedSpecialLoans.length}
-            subtitle="Active loans only"
+            subtitle="Active standard and included special loans"
             icon={
               <AccountBalanceWalletIcon />
             }
@@ -790,7 +790,7 @@ export default function Dashboard() {
             value={money(
               activeBalance
             )}
-            subtitle="Outstanding active balance"
+            subtitle="Outstanding standard and included special-loan balance"
             icon={
               <TrendingUpIcon />
             }
@@ -806,7 +806,7 @@ export default function Dashboard() {
           <StatCard
             title="Total Paid"
             value={money(totalPaid)}
-            subtitle="Payments received this month"
+            subtitle="Standard and included special-loan payments this month"
             icon={
               <PaymentsIcon />
             }
