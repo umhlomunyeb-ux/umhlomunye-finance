@@ -500,7 +500,7 @@ export default function Dashboard() {
       [loans]
     );
 
-  const totalDisbursed =
+  const specialLoanBalance = useMemo(() => specialLoans.reduce((sum, loan) => sum + Number(loan.current_balance || 0), 0), [specialLoans]);\n\n  const totalDisbursed =
     useMemo(
       () =>
         activeLoans.reduce(
@@ -827,7 +827,7 @@ export default function Dashboard() {
         </Box>
       </Box>
 
-      {/* UPCOMING PAYMENTS */}
+      <Card elevation={2} sx={{ borderRadius: 3, mb: 3, cursor: "pointer" }} onClick={() => navigate("/special-loans")}>\n        <CardContent>\n          <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ sm: "center" }} spacing={2}>\n            <Box><Typography variant="h6" fontWeight={700}>Special Loan Balance</Typography><Typography variant="body2" color="text.secondary">Separate fixed-repayment portfolio · no monthly interest</Typography></Box>\n            <Typography variant="h4" fontWeight={800}>{money(specialLoanBalance)}</Typography>\n          </Stack>\n          <Divider sx={{ my: 2 }} />\n          {specialLoans.length === 0 ? <Typography variant="body2" color="text.secondary">No active special loans included in this card.</Typography> : <Stack spacing={1}>{specialLoans.map((loan) => { const start = new Date(loan.start_date || loan.created_at); const now = new Date(); const elapsed = Math.max(0, (now.getFullYear()-start.getFullYear())*12 + now.getMonth()-start.getMonth()); const remaining = Math.max(0, Number(loan.period_months || 0)-elapsed); return <Stack key={loan.id} direction="row" justifyContent="space-between" spacing={2}><Typography variant="body2">{loan.special_loan_number} · {loan.borrower_name}</Typography><Typography variant="body2" fontWeight={700}>{money(loan.current_balance)} · {remaining} months left</Typography></Stack>; })}</Stack>}\n          <Button size="small" sx={{ mt: 1 }} onClick={(event) => { event.stopPropagation(); navigate("/special-loans"); }}>Manage Special Loans</Button>\n        </CardContent>\n      </Card>\n\n      {/* UPCOMING PAYMENTS */}
       <Card
         elevation={2}
         sx={{
