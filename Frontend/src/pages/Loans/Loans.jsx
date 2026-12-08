@@ -4,7 +4,6 @@ import {
   DialogTitle, List, ListItem, ListItemButton, ListItemText,
   Stack, TextField, Typography,
 } from "@mui/material";
-import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
 import LoanToolbar from "../../components/loans/LoanToolbar";
 import LoanTable from "../../components/loans/LoanTable";
 import LoanForm from "./LoanForm";
@@ -132,7 +131,7 @@ export default function Loans() {
         </DialogContent>
         <DialogActions sx={{ justifyContent: "space-between", px: 3, pb: 2 }}>
           <Button onClick={() => setCustomerDialogOpen(false)}>Cancel</Button>
-          <Button variant="contained" startIcon={<AddCircleOutlineIcon />} onClick={openCreateCustomer}>Add New Customer</Button>
+          <Button variant="contained" startIcon={<span aria-hidden="true">+</span>} onClick={openCreateCustomer}>Add New Customer</Button>
         </DialogActions>
       </Dialog>
 
