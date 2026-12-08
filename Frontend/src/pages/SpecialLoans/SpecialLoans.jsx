@@ -15,10 +15,7 @@ const money = (v) => `R${Number(v || 0).toLocaleString("en-ZA", { minimumFractio
 const today = () => new Date().toISOString().slice(0, 10);
 function remainingMonths(loan) {
   if (loan.loan_status === "Completed") return 0;
-  const start = new Date(loan.start_date || loan.created_at);
-  const now = new Date();
-  const elapsed = Math.max(0, (now.getFullYear() - start.getFullYear()) * 12 + now.getMonth() - start.getMonth());
-  return Math.max(0, Number(loan.period_months || 0) - elapsed);
+  return Math.max(0, Number(loan.period_months || 0) - Number(loan.payment_count || 0));
 }
 function safe(value) {
   return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#039;" }[c]));
