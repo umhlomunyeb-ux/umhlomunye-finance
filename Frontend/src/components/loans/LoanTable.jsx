@@ -136,6 +136,8 @@ export default function LoanTable({ refreshKey, search = "" }) {
 
   const searchTerm = search.trim().toLowerCase();
   const filteredLoans = loans.filter((loan) => {
+    // Fully repaid loans remain available in statements and history, but leave the main loan list automatically.
+    if (String(loan.loan_status || "").toLowerCase() === "completed") return false;
     if (!searchTerm) return true;
     const customer = loan.customers || {};
     const values = [
