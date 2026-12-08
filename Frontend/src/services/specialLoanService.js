@@ -72,9 +72,14 @@ export async function getSpecialLoanStatement(specialLoanId) {
   const elapsed = Math.max(0,
     (today.getFullYear() - start.getFullYear()) * 12 + today.getMonth() - start.getMonth()
   );
+  let runningBalance = Number(loan.opening_balance || 0);
+  const chronologicalPayments = (payments || []).map((payment) => {
+    runningBalance = Math.max(0, Math.round((runningBalance - Number(payment.amount || 0)) * 100) / 100);
+    return { ...payment, balance_after: runningBalance };
+  });
   return {
     loan,
-    payments: payments || [],
+    payments: chronologicalPayments,
     closingBalance: Number(loan.current_balance || 0),
     remainingMonths: loan.loan_status === "Completed"
       ? 0 : Math.max(0, Number(loan.period_months || 0) - elapsed),
