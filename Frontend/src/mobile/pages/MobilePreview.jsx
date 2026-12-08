@@ -53,6 +53,6 @@ export default function MobilePreview(){
  <Tile title="Expected Interest" value={money(interest)} subtitle="Expected interest on active loans only" icon={<TrendingUpIcon/>}/>
  <Tile title="Repayments Received" value={money(repaymentsReceived)} subtitle="Payments received from borrowers" icon={<PaymentsIcon/>}/>
  <Tile title="Interest Collected" value={money(interestCollected)} subtitle="Interest collected this month" icon={<TrendingUpIcon/>}/>
- <Tile title="Special Loan Balance" value={money(specialBalance)} subtitle={specialRemainingSummary} icon={<AccountBalanceWalletIcon/>} onClick={()=>navigate("/mobile/special-loans")}/>
+ <Tile title="Special Loan Balance" value={money(specialBalance)} subtitle={`Remaining months: ${specialRemainingSummary}`} icon={<AccountBalanceWalletIcon/>} onClick={()=>navigate("/mobile/special-loans")}/>
  </Box></Box><MobileBottomNavigation/></Box>;
 }
