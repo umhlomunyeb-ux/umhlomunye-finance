@@ -69,7 +69,7 @@ async function drawSpecialLoanStatementHeader(pdf) {
     settings?.company_email?`Email: ${settings.company_email}`:""].filter(Boolean);
   let y=15;
   lines.forEach((line,i)=>{pdf.setFont("helvetica",i===0?"bold":"normal");pdf.setFontSize(i===0?9:7.8);const wrapped=pdf.splitTextToSize(String(line),100);pdf.text(wrapped,54,y);y+=wrapped.length*3.8+0.8;});
-  try{const qr=await QRCode.toDataURL(window.location.href,{errorCorrectionLevel:"M",margin:1,width:300});pdf.addImage(qr,"PNG",165,10,31,31);pdf.setFont("helvetica","normal");pdf.setFontSize(7);pdf.text("Scan to open",180.5,45,{align:"center"});}catch{}
+  try{if(!loan.statement_verification_token)throw new Error("This special loan has no verification reference.");const verificationUrl=`${window.location.origin}/verify-special-loan/${loan.statement_verification_token}`;const qr=await QRCode.toDataURL(verificationUrl,{errorCorrectionLevel:"H",margin:1,width:300});pdf.addImage(qr,"PNG",165,10,31,31);pdf.setFont("helvetica","normal");pdf.setFontSize(7);pdf.text("Scan to verify authenticity",180.5,45,{align:"center"});}catch(error){console.error("SPECIAL LOAN QR ERROR:",error);}
   const dividerY=Math.max(51,y+3);pdf.setDrawColor(...accent);pdf.setLineWidth(0.8);pdf.line(14,dividerY,196,dividerY);
   return {contentStartY:dividerY+10,accent};
 }
