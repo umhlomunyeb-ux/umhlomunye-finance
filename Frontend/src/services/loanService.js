@@ -472,42 +472,47 @@ export async function updateLoan(
    VOID LOAN
 ========================================================= */
 
-export async function voidLoan(id) {
-  if (!id) {
-    throw new Error(
-      "Loan ID is required."
-    );
-  }
+export async function voidLoan(id, reason) {
+  if (!id) throw new Error("Loan ID is required.");
+  if (!String(reason || "").trim()) throw new Error("Enter a reason for voiding this loan.");
 
-  const {
-    data,
-    error,
-  } = await supabase
-    .from("loans")
-    .update({
-      loan_status: "Void",
-      is_deleted: true,
-      updated_at:
-        new Date().toISOString(),
-    })
-    .eq("id", id)
-    .select()
-    .single();
+  const { data: existing, error: lookupError } = await supabase
+    .from("loans").select("id, loan_status, is_deleted, notes").eq("id", id).single();
+  if (lookupError) throw new Error(getErrorMessage(lookupError, "Unable to load loan."));
+  if (existing.is_deleted) throw new Error("Deleted loans cannot be voided.");
+  if (existing.loan_status === "Void") throw new Error("This loan is already void.");
 
-  if (error) {
-    console.error(
-      "VOID LOAN ERROR:",
-      error
-    );
+  const timestamp = new Date().toISOString();
+  const updatedNotes = [existing.notes, `VOIDED ${timestamp}: ${String(reason).trim()}`].filter(Boolean).join("\\n");
+  const { data, error } = await supabase.from("loans").update({
+    loan_status: "Void",
+    is_deleted: false,
+    notes: updatedNotes,
+    updated_at: timestamp,
+  }).eq("id", id).select().single();
+  if (error) throw new Error(getErrorMessage(error, "Unable to void loan."));
+  return data;
+}
 
-    throw new Error(
-      getErrorMessage(
-        error,
-        "Unable to void loan."
-      )
-    );
-  }
+export async function deleteLoan(id, reason = "") {
+  if (!id) throw new Error("Loan ID is required.");
+  const { data: existing, error: lookupError } = await supabase
+    .from("loans").select("id, is_deleted, notes").eq("id", id).single();
+  if (lookupError) throw new Error(getErrorMessage(lookupError, "Unable to load loan."));
+  if (existing.is_deleted) throw new Error("This loan is already deleted.");
 
+  const { data: authData } = await supabase.auth.getUser();
+  const timestamp = new Date().toISOString();
+  const deletionNote = `DELETED ${timestamp}${reason.trim() ? `: ${reason.trim()}` : ""}`;
+  const updatedNotes = [existing.notes, deletionNote].filter(Boolean).join("\\n");
+  const { data, error } = await supabase.from("loans").update({
+    is_deleted: true,
+    deleted_at: timestamp,
+    deleted_by: authData?.user?.id || null,
+    notes: updatedNotes,
+    updated_at: timestamp,
+  }).eq("id", id).select().single();
+  if (error) throw new Error(getErrorMessage(error, "Unable to delete loan."));
   return data;
 }
 
