@@ -7,9 +7,13 @@ import {
 import AddIcon from "@mui/icons-material/Add";
 import PaymentsIcon from "@mui/icons-material/Payments";
 import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
+import QRCode from "qrcode";
 import {
   createSpecialLoan, getSpecialLoanStatement, getSpecialLoans, recordSpecialLoanPayment,
 } from "../../services/specialLoanService";
+import { getSystemSettings } from "../../services/settingsService";
 
 const money = (v) => `R${Number(v || 0).toLocaleString("en-ZA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const today = () => new Date().toISOString().slice(0, 10);
@@ -19,6 +23,55 @@ function remainingMonths(loan) {
 }
 function safe(value) {
   return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#039;" }[c]));
+}
+
+
+async function imageUrlToDataUrl(url) {
+  if (!url) return null;
+  if (String(url).startsWith("data:image/")) return url;
+  try {
+    const response = await fetch(url, { mode: "cors" });
+    if (!response.ok) return null;
+    const blob = await response.blob();
+    return await new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result || null);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(blob);
+    });
+  } catch { return null; }
+}
+async function getLogoAccentColor(src) {
+  const fallback = [23,37,84];
+  if (!src) return fallback;
+  try {
+    const img = await new Promise((resolve,reject) => {
+      const image = new Image(); image.onload=()=>resolve(image); image.onerror=reject; image.src=src;
+    });
+    const canvas=document.createElement("canvas"); canvas.width=48; canvas.height=48;
+    const ctx=canvas.getContext("2d"); if(!ctx) return fallback;
+    ctx.drawImage(img,0,0,48,48); const data=ctx.getImageData(0,0,48,48).data;
+    let r=0,g=0,b=0,n=0;
+    for(let i=0;i<data.length;i+=4){if(data[i+3]<80)continue;if(data[i]>245&&data[i+1]>245&&data[i+2]>245)continue;r+=data[i];g+=data[i+1];b+=data[i+2];n++;}
+    if(!n)return fallback;
+    const avg=[r,g,b].map(v=>Math.max(20,Math.min(180,Math.round(v/n))));
+    return Math.max(...avg)-Math.min(...avg)<18?fallback:avg;
+  } catch { return fallback; }
+}
+async function drawSpecialLoanStatementHeader(pdf) {
+  const settings=await getSystemSettings();
+  const logo=await imageUrlToDataUrl(settings?.company_logo_url||"");
+  const accent=await getLogoAccentColor(logo);
+  if(logo){try{pdf.addImage(logo,"AUTO",14,10,34,34);}catch{}}
+  const lines=[settings?.company_name,settings?.company_address,
+    settings?.company_phone?`Tel: ${settings.company_phone}`:"",
+    settings?.company_whatsapp?`WhatsApp: ${settings.company_whatsapp}`:"",
+    settings?.company_email?`Email: ${settings.company_email}`:""].filter(Boolean);
+  let y=15;
+  lines.forEach((line,i)=>{pdf.setFont("helvetica",i===0?"bold":"normal");pdf.setFontSize(i===0?9:7.8);const wrapped=pdf.splitTextToSize(String(line),100);pdf.text(wrapped,54,y);y+=wrapped.length*3.8+0.8;});
+  try{const qr=await QRCode.toDataURL(window.location.href,{errorCorrectionLevel:"M",margin:1,width:300});pdf.addImage(qr,"PNG",165,10,31,31);pdf.setFont("helvetica","normal");pdf.setFontSize(7);pdf.text("Scan to open",180.5,45,{align:"center"});}catch{}
+  const dividerY=Math.max(51,y+3);pdf.setDrawColor(...accent);pdf.setLineWidth(0.8);pdf.line(14,dividerY,196,dividerY);
+  return {contentStartY:dividerY+10,accent};
 }
 
 export default function SpecialLoans() {
@@ -59,34 +112,41 @@ export default function SpecialLoans() {
     try { setStatement(await getSpecialLoanStatement(loan.id)); }
     catch (e) { setError(e.message || "Unable to load statement."); }
   }
-  function printStatement() {
+  async function printStatement() {
     if (!statement) return;
-    const { loan, payments, closingBalance, remainingMonths:remaining, statementDate } = statement;
-    let balance = Number(loan.opening_balance);
-    const rows = payments.map((p) => {
-      balance = Number(p.balance_after);
-      return `<tr><td>${safe(p.payment_date)}</td><td>${safe(p.description || "Payment")}</td><td class="num">${money(p.amount)}</td><td class="num">${money(balance)}</td></tr>`;
-    }).join("");
-    const win = window.open("", "_blank", "width=950,height=800");
-    if (!win) { setError("Allow pop-ups to print the statement."); return; }
-    win.document.write(`<!doctype html><html><head><title>Special Loan Statement - ${safe(loan.special_loan_number)}</title><style>
-      body{font:13px Arial,sans-serif;color:#222;margin:32px}h1{color:#17365d} .meta{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:20px 0}
-      .box{border:1px solid #ddd;padding:12px}.label{color:#666;font-size:11px}.value{font-weight:bold;font-size:16px;margin-top:5px}
-      table{width:100%;border-collapse:collapse;margin-top:20px}th,td{padding:10px;border:1px solid #ddd;text-align:left}th{background:#eef2f6}.num{text-align:right}
-      .summary{display:flex;gap:12px;margin-top:20px}.summary .box{flex:1}@media print{button{display:none}}
-    </style></head><body><h1>UMHLOMUNYE FINANCE</h1><h2>SPECIAL LOAN STATEMENT</h2>
-      <p>Statement date: ${safe(statementDate)}</p><div class="meta">
-      <div class="box"><div class="label">Borrower</div><div class="value">${safe(loan.borrower_name)}</div></div>
-      <div class="box"><div class="label">Special loan number</div><div class="value">${safe(loan.special_loan_number)}</div></div>
-      <div class="box"><div class="label">Loan amount</div><div class="value">${money(loan.loan_amount)}</div></div>
-      <div class="box"><div class="label">Agreed total repayment</div><div class="value">${money(loan.opening_balance)}</div></div></div>
-      <table><thead><tr><th>Date</th><th>Description</th><th class="num">Payment</th><th class="num">Balance after payment</th></tr></thead>
-      <tbody><tr><td>${safe(loan.start_date)}</td><td>Opening balance</td><td class="num">-</td><td class="num">${money(loan.opening_balance)}</td></tr>${rows || '<tr><td colspan="4">No payments recorded.</td></tr>'}</tbody></table>
-      <div class="summary"><div class="box"><div class="label">Total paid</div><div class="value">${money(loan.total_paid)}</div></div>
-      <div class="box"><div class="label">Closing balance</div><div class="value">${money(closingBalance)}</div></div>
-      <div class="box"><div class="label">Remaining period</div><div class="value">${remaining} months</div></div></div>
-      <p>Account status: <strong>${safe(loan.loan_status)}</strong></p><script>window.onload=()=>window.print()</script></body></html>`);
-    win.document.close();
+    try {
+      const {loan,payments,closingBalance,remainingMonths:remaining,statementDate}=statement;
+      const pdf=new jsPDF();
+      const {contentStartY,accent}=await drawSpecialLoanStatementHeader(pdf);
+      pdf.setFont("helvetica","bold");pdf.setFontSize(15);pdf.setTextColor(...accent);
+      pdf.text("SPECIAL LOAN STATEMENT",14,contentStartY);
+      pdf.setTextColor(0,0,0);pdf.setFont("helvetica","normal");pdf.setFontSize(9);
+      const detailsY=contentStartY+9;
+      const details=[
+        [`Special Loan Number: ${loan.special_loan_number||"-"}`,`Statement Date: ${statementDate}`],
+        [`Borrower: ${loan.borrower_name||"-"}`,`Account Status: ${loan.loan_status||"-"}`],
+        [`Loan Amount: ${money(loan.loan_amount)}`,`Agreed Repayment: ${money(loan.opening_balance)}`]
+      ];
+      details.forEach((row,i)=>{pdf.setFont("helvetica","bold");pdf.text(row[0],14,detailsY+i*7);pdf.text(row[1],108,detailsY+i*7);});
+      const tableStartY=detailsY+25;
+      const rows=[[loan.start_date||"-","Opening balance","-","-",money(loan.opening_balance)],
+        ...payments.map(p=>[p.payment_date||"-",p.description||p.payment_method||"Payment",money(p.amount),"-",money(p.balance_after)])];
+      autoTable(pdf,{startY:tableStartY,head:[["Date","Description","Payment","Debit","Balance"]],body:rows,
+        theme:"grid",styles:{font:"helvetica",fontSize:8,cellPadding:3,lineColor:accent,lineWidth:0.2,textColor:[35,35,35]},
+        headStyles:{fillColor:accent,textColor:[255,255,255],fontStyle:"bold"},
+        columnStyles:{0:{cellWidth:25},1:{cellWidth:68},2:{halign:"right",cellWidth:28},3:{halign:"right",cellWidth:25},4:{halign:"right",cellWidth:36}}});
+      let y=(pdf.lastAutoTable?.finalY||tableStartY+12)+12;
+      if(y>245){pdf.addPage();y=22;}
+      [["Opening Balance",money(loan.opening_balance)],["Total Paid",money(loan.total_paid)],
+       ["Closing Balance",money(closingBalance)],["Remaining Period",`${remaining} months`]].forEach(([label,value],i)=>{
+        const x=14+i*46;pdf.setDrawColor(210,215,222);pdf.setFillColor(248,249,251);pdf.roundedRect(x,y,44,22,1.5,1.5,"FD");
+        pdf.setFont("helvetica","normal");pdf.setFontSize(7);pdf.setTextColor(95,100,110);pdf.text(label,x+3,y+7);
+        pdf.setFont("helvetica","bold");pdf.setFontSize(9);pdf.setTextColor(25,30,40);pdf.text(value,x+3,y+15);
+      });
+      pdf.setTextColor(100,100,100);pdf.setFont("helvetica","italic");pdf.setFontSize(8);
+      pdf.text("No monthly interest is charged on this special loan.",14,y+31);
+      pdf.save(`Special-Loan-Statement-${loan.special_loan_number||"account"}.pdf`);
+    } catch(e) { setError(e.message||"Unable to generate the special-loan statement."); }
   }
 
   return <Box sx={{ width:"100%" }}>
@@ -133,23 +193,23 @@ export default function SpecialLoans() {
     </Dialog>
 
     <Dialog open={Boolean(statement)} onClose={()=>setStatement(null)} fullWidth maxWidth="md">
-      <DialogTitle>Special Loan Statement</DialogTitle><DialogContent>
+      <DialogTitle sx={{fontWeight:800}}>Special Loan Statement</DialogTitle><DialogContent>
         {statement && <Stack spacing={2} sx={{pt:1}}>
-          <Typography variant="h6">{statement.loan.borrower_name} · {statement.loan.special_loan_number}</Typography>
+          <Box sx={{pb:1,borderBottom:"2px solid",borderColor:"primary.main"}}><Typography variant="overline" color="text.secondary" fontWeight={700}>UMHLOMUNYE FINANCE</Typography><Typography variant="h6" fontWeight={800}>{statement.loan.borrower_name}</Typography><Typography variant="body2" color="text.secondary">Special Loan {statement.loan.special_loan_number} · Statement as at {statement.statementDate}</Typography></Box>
           <Grid container spacing={2}>
-            <Grid item xs={6} md={3}><Typography color="text.secondary" variant="caption">Opening Balance</Typography><Typography fontWeight={700}>{money(statement.loan.opening_balance)}</Typography></Grid>
-            <Grid item xs={6} md={3}><Typography color="text.secondary" variant="caption">Total Paid</Typography><Typography fontWeight={700}>{money(statement.loan.total_paid)}</Typography></Grid>
-            <Grid item xs={6} md={3}><Typography color="text.secondary" variant="caption">Closing Balance</Typography><Typography fontWeight={700}>{money(statement.closingBalance)}</Typography></Grid>
-            <Grid item xs={6} md={3}><Typography color="text.secondary" variant="caption">Remaining Period</Typography><Typography fontWeight={700}>{statement.remainingMonths} months</Typography></Grid>
+            <Grid item xs={6} md={3}><Paper variant="outlined" sx={{p:1.5,height:"100%"}}><Typography color="text.secondary" variant="caption">Opening Balance</Typography><Typography fontWeight={800}>{money(statement.loan.opening_balance)}</Typography></Paper></Grid>
+            <Grid item xs={6} md={3}><Paper variant="outlined" sx={{p:1.5,height:"100%"}}><Typography color="text.secondary" variant="caption">Total Paid</Typography><Typography fontWeight={800}>{money(statement.loan.total_paid)}</Typography></Paper></Grid>
+            <Grid item xs={6} md={3}><Paper variant="outlined" sx={{p:1.5,height:"100%"}}><Typography color="text.secondary" variant="caption">Closing Balance</Typography><Typography fontWeight={800}>{money(statement.closingBalance)}</Typography></Paper></Grid>
+            <Grid item xs={6} md={3}><Paper variant="outlined" sx={{p:1.5,height:"100%"}}><Typography color="text.secondary" variant="caption">Remaining Period</Typography><Typography fontWeight={800}>{statement.remainingMonths} months</Typography></Paper></Grid>
           </Grid>
-          <Table size="small"><TableHead><TableRow><TableCell>Date</TableCell><TableCell>Description</TableCell><TableCell align="right">Payment</TableCell><TableCell align="right">Balance After</TableCell></TableRow></TableHead>
+          <Table size="small" sx={{"& th":{fontWeight:800,bgcolor:"action.hover"},"& td,& th":{borderBottom:"1px solid",borderColor:"divider"}}}><TableHead><TableRow><TableCell>Date</TableCell><TableCell>Description</TableCell><TableCell align="right">Payment</TableCell><TableCell align="right">Balance After</TableCell></TableRow></TableHead>
             <TableBody><TableRow><TableCell>{statement.loan.start_date}</TableCell><TableCell>Opening balance</TableCell><TableCell align="right">-</TableCell><TableCell align="right">{money(statement.loan.opening_balance)}</TableCell></TableRow>
             {statement.payments.map(p=><TableRow key={p.id}><TableCell>{p.payment_date}</TableCell><TableCell>{p.description||"Payment"}</TableCell><TableCell align="right">{money(p.amount)}</TableCell><TableCell align="right">{money(p.balance_after)}</TableCell></TableRow>)}
             </TableBody>
           </Table>
-          <Typography variant="caption" color="text.secondary">Statement as at {statement.statementDate}. No monthly interest is charged on this special loan.</Typography>
+          <Typography variant="caption" color="text.secondary">No monthly interest is charged on this special loan.</Typography>
         </Stack>}
-      </DialogContent><DialogActions><Button onClick={()=>setStatement(null)}>Close</Button><Button variant="contained" onClick={printStatement}>Print / Save PDF</Button></DialogActions>
+      </DialogContent><DialogActions><Button onClick={()=>setStatement(null)}>Close</Button><Button variant="contained" onClick={printStatement}>Download PDF</Button></DialogActions>
     </Dialog>
   </Box>;
 }
