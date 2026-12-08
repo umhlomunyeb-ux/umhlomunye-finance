@@ -44,6 +44,5 @@ export default function MobilePreview(){
  <Tile title="Contracted Interest" value={money(interest)} subtitle="Total interest on recorded loans" icon={<TrendingUpIcon/>}/>
  <Tile title="Repayments Received" value={money(repaymentsReceived)} subtitle="Payments received from borrowers" icon={<PaymentsIcon/>}/>
  <Tile title="Interest Collected" value={money(interestCollected)} subtitle="Payments allocated to accrued interest first" icon={<TrendingUpIcon/>}/>
-} onClick={()=>navigate("/mobile/funding-requests")}/>
- </Box></Box><MobileBottomNavigation/></Box>;
+ </Box><Button fullWidth variant="outlined" sx={{mt:1.25,minHeight:50}} onClick={()=>navigate("/mobile/funding-requests")}>Open Funding Requests</Button></Box><MobileBottomNavigation/></Box>;
 }
