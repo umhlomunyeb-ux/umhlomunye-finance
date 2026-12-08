@@ -39,6 +39,11 @@ const menu = [
     path: "/loans",
   },
   {
+    text: "Special Loans",
+    icon: <ReceiptLong />,
+    path: "/special-loans",
+  },
+  {
     text: "Documents",
     icon: <Description />,
     path: "/documents",
