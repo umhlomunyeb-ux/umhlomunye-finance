@@ -34,7 +34,7 @@ export default function MobilePreview(){
  const interest=useMemo(()=>active.reduce((s,l)=>s+Number(l.interest_amount||0),0),[active]);
  const paymentTransactions=useMemo(()=>transactions.filter(t=>String(t.transaction_type||"").toLowerCase()==="payment"),[transactions]);
  const repaymentsReceived=useMemo(()=>paymentTransactions.reduce((s,t)=>s+Number(t.credit||0),0),[paymentTransactions]);
- const interestCollected=useMemo(()=>paymentTransactions.reduce((s,t)=>s+Number(t.interest_paid||0),0),[paymentTransactions]);
+ const interestCollected=useMemo(()=>{const now=new Date();const month=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;return paymentTransactions.filter(t=>String(t.transaction_date||"").slice(0,7)===month).reduce((s,t)=>s+Number(t.interest_paid||0),0);},[paymentTransactions]);
  async function logout(){const {error}=await signOut();if(error)setError(error.message||"Unable to log out.");else navigate("/mobile/login",{replace:true});}
  if(loading)return <Box sx={{minHeight:"100dvh",display:"grid",placeItems:"center"}}><CircularProgress/></Box>;
  return <Box sx={{minHeight:"100dvh",bgcolor:"#f4f6f8",pb:10}}><Box sx={{bgcolor:"#102a43",color:"white",px:2,py:2.5,borderBottomLeftRadius:22,borderBottomRightRadius:22}}><Stack direction="row" alignItems="center" spacing={1.5}>{logo?<Box component="img" src={logo} alt={company} sx={{width:48,height:48,objectFit:"contain",bgcolor:"white",borderRadius:2,p:.5}}/>:<AccountBalanceWalletIcon sx={{fontSize:42}}/>}<Box sx={{flex:1,minWidth:0}}><Typography fontWeight={800} fontSize={18}>{company}</Typography><Typography variant="caption" sx={{opacity:.8}}>Welcome, {userName}</Typography></Box><Button color="inherit" variant="outlined" size="small" startIcon={<LogoutIcon/>} onClick={logout}>Log out</Button></Stack></Box><Box sx={{maxWidth:760,mx:"auto",p:2}}><Typography variant="h5" fontWeight={800} sx={{mb:2,color:"#102a43"}}>Dashboard</Typography>{error&&<Alert severity="error" sx={{mb:2}}>{error}</Alert>}<Box sx={{display:"grid",gridTemplateColumns:{xs:"1fr 1fr",sm:"repeat(2,1fr)"},gap:1.5}}>
@@ -44,6 +44,6 @@ export default function MobilePreview(){
  <Tile title="Total Principal Disbursed" value={money(totalDisbursed)} subtitle="Total principal issued" icon={<AccountBalanceWalletIcon/>}/>
  <Tile title="Expected Interest" value={money(interest)} subtitle="Expected interest on active loans only" icon={<TrendingUpIcon/>}/>
  <Tile title="Repayments Received" value={money(repaymentsReceived)} subtitle="Payments received from borrowers" icon={<PaymentsIcon/>}/>
- <Tile title="Interest Collected" value={money(interestCollected)} subtitle="Payments allocated to accrued interest first" icon={<TrendingUpIcon/>}/>
+ <Tile title="Interest Collected" value={money(interestCollected)} subtitle="Interest collected this month" icon={<TrendingUpIcon/>}/>
  </Box></Box><MobileBottomNavigation/></Box>;
 }
