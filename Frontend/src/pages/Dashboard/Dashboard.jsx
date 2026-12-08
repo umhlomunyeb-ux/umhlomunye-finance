@@ -500,7 +500,7 @@ export default function Dashboard() {
       [loans]
     );
 
-  const specialLoanBalance = useMemo(() => specialLoans.reduce((sum, loan) => sum + Number(loan.current_balance || 0), 0), [specialLoans]);\n\n  const totalDisbursed =
+  const specialLoanBalance = useMemo(() => specialLoans.reduce((sum, loan) => sum + Number(loan.current_balance || 0), 0), [specialLoans]);\n\n  const specialLoanBalance = useMemo(() => specialLoans.reduce((sum, loan) => sum + Number(loan.current_balance || 0), 0), [specialLoans]);\n\n  const totalDisbursed =
     useMemo(
       () =>
         activeLoans.reduce(
