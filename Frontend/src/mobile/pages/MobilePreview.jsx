@@ -30,6 +30,7 @@ export default function MobilePreview(){
  }catch(e){console.error("Mobile dashboard:",e);setError(e?.message||"Unable to load dashboard tiles.");}finally{setLoading(false);}},[]);
  useEffect(()=>{let active=true;Promise.all([getCurrentUserProfile(),getSystemSettings()]).then(([p,s])=>{if(!active)return;setUserName(p?.full_name?.trim()||p?.username||"Administrator");setCompany(s?.company_name||"Umhlomunye Finance");setLogo(s?.company_logo_url||"");}).catch(e=>console.error("Mobile dashboard header:",e));load();const ch=supabase.channel("mobile-lms-dashboard").on("postgres_changes",{event:"*",schema:"public",table:"loans"},load).on("postgres_changes",{event:"*",schema:"public",table:"loan_transactions"},load).subscribe();const timer=setInterval(load,30000);return()=>{active=false;clearInterval(timer);supabase.removeChannel(ch);};},[load]);
  const specialBalance=useMemo(()=>specialLoans.reduce((s,l)=>s+Number(l.current_balance||0),0),[specialLoans]);
+ const specialRemainingSummary=useMemo(()=>specialLoans.map(l=>{const start=new Date(l.start_date||l.created_at);const now=new Date();const elapsed=Math.max(0,(now.getFullYear()-start.getFullYear())*12+now.getMonth()-start.getMonth());return `${l.borrower_name}: ${Math.max(0,Number(l.period_months||0)-elapsed)} months left`;}).join(" · ")||"No active special loans",[specialLoans]);
  const active=useMemo(()=>loans.filter(l=>String(l.loan_status||"").toLowerCase()==="active"&&!l.is_deleted),[loans]);
  const totalDisbursed=useMemo(()=>loans.reduce((s,l)=>s+Number(l.principal_amount||0),0),[loans]);
  const balance=useMemo(()=>active.reduce((s,l)=>s+Number(l.current_balance||0),0),[active]);
@@ -48,6 +49,6 @@ export default function MobilePreview(){
  <Tile title="Expected Interest" value={money(interest)} subtitle="Expected interest on active loans only" icon={<TrendingUpIcon/>}/>
  <Tile title="Repayments Received" value={money(repaymentsReceived)} subtitle="Payments received from borrowers" icon={<PaymentsIcon/>}/>
  <Tile title="Interest Collected" value={money(interestCollected)} subtitle="Interest collected this month" icon={<TrendingUpIcon/>}/>
- <Tile title="Special Loan Balance" value={money(specialBalance)} subtitle="Separate fixed-repayment balance" icon={<AccountBalanceWalletIcon/>} onClick={()=>navigate("/mobile/special-loans")}/>
+ <Tile title="Special Loan Balance" value={money(specialBalance)} subtitle={specialRemainingSummary} icon={<AccountBalanceWalletIcon/>} onClick={()=>navigate("/mobile/special-loans")}/>
  </Box></Box><MobileBottomNavigation/></Box>;
 }
