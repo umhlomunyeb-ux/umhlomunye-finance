@@ -120,7 +120,7 @@ export default function SpecialLoans() {
         <TextField label="Loan amount (R)" type="number" value={form.loanAmount} onChange={e=>setForm({...form,loanAmount:e.target.value})} fullWidth/>
         <TextField label="Total amount to be repaid (R)" type="number" value={form.repaymentAmount} onChange={e=>setForm({...form,repaymentAmount:e.target.value})} fullWidth/>
         <TextField label="Repayment period (months)" type="number" inputProps={{min:1,step:1}} value={form.periodMonths} onChange={e=>setForm({...form,periodMonths:e.target.value})} fullWidth/>
-        <FormControlLabel control={<Checkbox checked={form.includeInDashboard} onChange={e=>setForm({...form,includeInDashboard:e.target.checked})}/>} label="Show in the Special Loans dashboard card"/>
+        <FormControlLabel control={<Checkbox checked={form.includeInDashboard} onChange={e=>setForm({...form,includeInDashboard:e.target.checked})}/>} label="Include in other dashboard calculations"/>
       </Stack></DialogContent><DialogActions><Button onClick={()=>setCreateOpen(false)}>Cancel</Button><Button variant="contained" disabled={saving} onClick={saveLoan}>{saving?"Saving...":"Save Special Loan"}</Button></DialogActions>
     </Dialog>
 
