@@ -1,6 +1,7 @@
 import { useCallback,useEffect,useMemo,useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Alert,Box,Button,Card,CardContent,CircularProgress,Stack,Typography } from "@mui/material";
+import AccountBalanceWalletIcon from "@mui/icons-material/AccountBalanceWallet";
 import PaymentsIcon from "@mui/icons-material/Payments";
 import TrendingUpIcon from "@mui/icons-material/TrendingUp";
 import LogoutIcon from "@mui/icons-material/Logout";
@@ -44,5 +45,5 @@ export default function MobilePreview(){
  <Tile title="Contracted Interest" value={money(interest)} subtitle="Total interest on recorded loans" icon={<TrendingUpIcon/>}/>
  <Tile title="Repayments Received" value={money(repaymentsReceived)} subtitle="Payments received from borrowers" icon={<PaymentsIcon/>}/>
  <Tile title="Interest Collected" value={money(interestCollected)} subtitle="Payments allocated to accrued interest first" icon={<TrendingUpIcon/>}/>
- </Box><Button fullWidth variant="outlined" sx={{mt:1.25,minHeight:50}} onClick={()=>navigate("/mobile/funding-requests")}>Open Funding Requests</Button></Box><MobileBottomNavigation/></Box>;
+ </Box></Box><MobileBottomNavigation/></Box>;
 }
