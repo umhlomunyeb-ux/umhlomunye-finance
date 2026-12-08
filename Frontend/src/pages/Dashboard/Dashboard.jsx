@@ -548,7 +548,7 @@ export default function Dashboard() {
   const totalInterest =
     useMemo(
       () =>
-        loans.reduce(
+        activeLoans.reduce(
           (sum, loan) =>
             sum +
             Number(
@@ -557,7 +557,7 @@ export default function Dashboard() {
             ),
           0
         ),
-      [loans]
+      [activeLoans]
     );
 
   const interestCollected =
@@ -821,7 +821,7 @@ export default function Dashboard() {
             value={money(
               totalInterest
             )}
-            subtitle="Total interest on recorded loans"
+            subtitle="Expected interest on active loans only"
           />
         </Box>
 
