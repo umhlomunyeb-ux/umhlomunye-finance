@@ -28,18 +28,41 @@ function safe(value) {
 
 async function imageUrlToDataUrl(url) {
   if (!url) return null;
-  if (String(url).startsWith("data:image/")) return url;
   try {
-    const response = await fetch(url, { mode: "cors" });
-    if (!response.ok) return null;
-    const blob = await response.blob();
-    return await new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.onloadend = () => resolve(reader.result || null);
-      reader.onerror = () => resolve(null);
-      reader.readAsDataURL(blob);
+    let source = url;
+    if (!String(url).startsWith("data:image/")) {
+      const response = await fetch(url, { mode: "cors", cache: "no-cache" });
+      if (!response.ok) throw new Error(`Company logo request failed (${response.status}).`);
+      const blob = await response.blob();
+      source = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error("Unable to read company logo."));
+        reader.readAsDataURL(blob);
+      });
+    }
+    // jsPDF has inconsistent support for SVG/WebP and AUTO format detection.
+    // Normalize the uploaded image to PNG before embedding it in the PDF.
+    return await new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => {
+        try {
+          const canvas = document.createElement("canvas");
+          canvas.width = image.naturalWidth || image.width;
+          canvas.height = image.naturalHeight || image.height;
+          const context = canvas.getContext("2d");
+          if (!context) throw new Error("Unable to prepare company logo for PDF.");
+          context.drawImage(image, 0, 0);
+          resolve(canvas.toDataURL("image/png"));
+        } catch (error) { reject(error); }
+      };
+      image.onerror = () => reject(new Error("The uploaded company logo could not be decoded."));
+      image.src = source;
     });
-  } catch { return null; }
+  } catch (error) {
+    console.error("SPECIAL LOAN PDF LOGO LOAD ERROR:", error);
+    return null;
+  }
 }
 async function getLogoAccentColor(src) {
   const fallback = [23,37,84];
@@ -62,7 +85,7 @@ async function drawSpecialLoanStatementHeader(pdf, loan) {
   const settings=await getSystemSettings();
   const logo=await imageUrlToDataUrl(settings?.company_logo_url||"");
   const accent=await getLogoAccentColor(logo);
-  if(logo){try{pdf.addImage(logo,"AUTO",14,10,34,34);}catch{}}
+  if(logo){try{pdf.addImage(logo,"PNG",14,10,34,34);}catch(error){console.error("SPECIAL LOAN PDF LOGO DRAW ERROR:",error);}}
   const lines=[settings?.company_name,settings?.company_address,
     settings?.company_phone?`Tel: ${settings.company_phone}`:"",
     settings?.company_whatsapp?`WhatsApp: ${settings.company_whatsapp}`:"",
