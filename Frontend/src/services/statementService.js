@@ -3,6 +3,7 @@ import autoTable from "jspdf-autotable";
 import QRCode from "qrcode";
 
 import { supabase } from "../lib/supabase";
+import { drawPdfCompanyHeader } from "./pdfBrandingService";
 
 /* =========================================================
    CONSTANTS
@@ -316,97 +317,22 @@ async function buildStatementPdf(
   }
 
   /* -------------------------------------------------------
-     HEADER
+     MASTER COMPANY HEADER AND STATEMENT VERIFICATION QR
   ------------------------------------------------------- */
 
-  doc.setFontSize(20);
-  doc.setFont(
-    "helvetica",
-    "bold"
+  const publicAppUrl = getPublicAppUrl();
+  const verificationUrl =
+    `${publicAppUrl}/verify-statement/${loan.statement_verification_token}`;
+  const { contentStartY } = await drawPdfCompanyHeader(
+    doc,
+    verificationUrl
   );
 
-  doc.text(
-    "UMHLOMUNYE FINANCE",
-    85,
-    18,
-    {
-      align: "center",
-    }
-  );
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(13);
+  doc.text("LOAN STATEMENT", 15, contentStartY + 7);
 
-  doc.setFontSize(9);
-  doc.setFont(
-    "helvetica",
-    "normal"
-  );
-
-  doc.text(
-    "Our dreams, Our hope",
-    85,
-    25,
-    {
-      align: "center",
-    }
-  );
-
-  doc.text(
-    "Loan Statement",
-    85,
-    34,
-    {
-      align: "center",
-    }
-  );
-
-  /* -------------------------------------------------------
-     QR CODE - TOP RIGHT
-  ------------------------------------------------------- */
-
-  if (qrCode) {
-    doc.addImage(
-      qrCode,
-      "PNG",
-      164,
-      5,
-      30,
-      30
-    );
-
-    doc.setFontSize(6.5);
-    doc.setFont(
-      "helvetica",
-      "normal"
-    );
-
-    doc.text(
-      "Scan to verify",
-      179,
-      37,
-      {
-        align: "center",
-      }
-    );
-  }
-
-  /* -------------------------------------------------------
-     HEADER LINES
-  ------------------------------------------------------- */
-
-  doc.setDrawColor(120);
-
-  doc.line(
-    15,
-    41,
-    158,
-    41
-  );
-
-  doc.line(
-    164,
-    41,
-    195,
-    41
-  );
+  doc.setFont("helvetica", "normal");
 
   /* -------------------------------------------------------
      CUSTOMER INFORMATION
