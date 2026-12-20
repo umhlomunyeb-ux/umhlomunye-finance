@@ -1,14 +1,14 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import jsPDF from "npm:jspdf@4.2.1";
+import { jsPDF } from "npm:jspdf@4.2.1";
 import autoTable from "npm:jspdf-autotable@5.0.8";
 import QRCode from "npm:qrcode@1.5.4";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
+const SUPABASE_SECRET_KEYS = JSON.parse(
+  Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}"
+);
 const SUPABASE_SERVICE_ROLE_KEY =
-  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-
-const STATEMENT_GENERATOR_SECRET =
-  Deno.env.get("STATEMENT_GENERATOR_SECRET") ?? "";
+  SUPABASE_SECRET_KEYS["default"] ?? "";
 
 const PUBLIC_APP_URL =
   Deno.env.get("PUBLIC_APP_URL") ??
@@ -230,7 +230,7 @@ async function recordDocumentHistory(
   } = {},
 ) {
   const { error } = await supabase.rpc(
-    "record_document_history",
+    "record_system_document_history",
     {
       p_document_id: documentId,
       p_action: action,
@@ -240,8 +240,6 @@ async function recordDocumentHistory(
         options.newDocumentId ?? null,
       p_document_snapshot:
         options.documentSnapshot ?? null,
-      p_previous_snapshot:
-        options.previousSnapshot ?? null,
       p_notes:
         options.notes ?? null,
     },
@@ -804,7 +802,7 @@ async function createOrUpdateStatement(
             mime_type:
               "application/pdf",
             source_type:
-              "SYSTEM",
+              "SYSTEM_GENERATED",
             document_category:
               "LOAN",
             loan_number_snapshot:
@@ -884,7 +882,7 @@ async function createOrUpdateStatement(
         mime_type:
           "application/pdf",
         source_type:
-          "SYSTEM",
+          "SYSTEM_GENERATED",
         document_category:
           "LOAN",
         loan_number_snapshot:
@@ -978,32 +976,30 @@ Deno.serve(async (req: Request) => {
        INTERNAL AUTHENTICATION
     ===================================================== */
 
-    if (!STATEMENT_GENERATOR_SECRET) {
-      console.error(
-        "STATEMENT_GENERATOR_SECRET is not configured.",
-      );
+    const token = getAuthorizationToken(req);
 
+    if (!token) {
       return jsonResponse(
-        {
-          error:
-            "Statement generator is not configured.",
-        },
-        500,
+        { error: "Unauthorized." },
+        401,
       );
     }
 
-    const token =
-      getAuthorizationToken(req);
+    const {
+      data: authorized,
+      error: authorizationError,
+    } = await supabase.rpc(
+      "verify_statement_generator_token",
+      { p_token: token },
+    );
 
-    if (
-      !token ||
-      token !== STATEMENT_GENERATOR_SECRET
-    ) {
+    if (authorizationError || authorized !== true) {
+      console.error(
+        "Statement generator authorization failed:",
+        authorizationError?.message ?? "token rejected",
+      );
       return jsonResponse(
-        {
-          error:
-            "Unauthorized.",
-        },
+        { error: "Unauthorized." },
         401,
       );
     }
