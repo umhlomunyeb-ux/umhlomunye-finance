@@ -73,6 +73,23 @@ function formatDateTime(value) {
   });
 }
 
+async function fetchAllLoanTransactions() {
+  const pageSize = 1000;
+  const rows = [];
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await supabase
+      .from("loan_transactions")
+      .select("*")
+      .order("transaction_date", { ascending: false })
+      .range(from, from + pageSize - 1);
+
+    if (error) throw error;
+    rows.push(...(data || []));
+    if (!data || data.length < pageSize) break;
+  }
+  return { data: rows, error: null };
+}
+
 function isInCurrentCalendarMonth(value) {
   if (!value) return false;
   const date = new Date(value);
@@ -270,12 +287,7 @@ export default function Dashboard() {
               ascending: false,
             }),
 
-          supabase
-            .from("loan_transactions")
-            .select("*")
-            .order("transaction_date", {
-              ascending: false,
-            }),
+          fetchAllLoanTransactions(),
 
           supabase
             .from("loan_applications")
