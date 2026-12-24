@@ -73,21 +73,16 @@ function formatDateTime(value) {
   });
 }
 
-async function fetchAllLoanTransactions() {
+async function fetchAllRows(queryFactory) {
   const pageSize = 1000;
   const rows = [];
   for (let from = 0; ; from += pageSize) {
-    const { data, error } = await supabase
-      .from("loan_transactions")
-      .select("*")
-      .order("transaction_date", { ascending: false })
-      .range(from, from + pageSize - 1);
-
+    const { data, error } = await queryFactory().range(from, from + pageSize - 1);
     if (error) throw error;
     rows.push(...(data || []));
     if (!data || data.length < pageSize) break;
   }
-  return { data: rows, error: null };
+  return rows;
 }
 
 function isInCurrentCalendarMonth(value) {
@@ -268,62 +263,44 @@ export default function Dashboard() {
         setError("");
 
         const [
-          loansResult,
-          transactionsResult,
-          applicationsResult,
+          loanRows,
+          transactionRows,
+          applicationRows,
         ] = await Promise.all([
-          supabase
-            .from("loans")
-            .select(`
-              *,
-              customers (
-                customer_number,
-                first_name,
-                last_name
-              )
-            `)
-            .eq("is_deleted", false)
-            .order("created_at", {
-              ascending: false,
-            }),
+          fetchAllRows(() =>
+            supabase
+              .from("loans")
+              .select(`
+                *,
+                customers (
+                  customer_number,
+                  first_name,
+                  last_name
+                )
+              `)
+              .eq("is_deleted", false)
+              .order("created_at", { ascending: false })
+          ),
 
-          fetchAllLoanTransactions(),
+          fetchAllRows(() =>
+            supabase
+              .from("loan_transactions")
+              .select("*")
+              .order("transaction_date", { ascending: false })
+          ),
 
-          supabase
-            .from("loan_applications")
-            .select("*")
-            .eq("status", "PENDING")
-            .order("created_at", {
-              ascending: false,
-            }),
+          fetchAllRows(() =>
+            supabase
+              .from("loan_applications")
+              .select("*")
+              .eq("status", "PENDING")
+              .order("created_at", { ascending: false })
+          ),
         ]);
 
-        console.log(
-          "PENDING APPLICATION QUERY RESULT:",
-          applicationsResult
-        );
-
-        if (loansResult.error) {
-          throw loansResult.error;
-        }
-
-        if (transactionsResult.error) {
-          throw transactionsResult.error;
-        }
-
-        if (applicationsResult.error) {
-          throw applicationsResult.error;
-        }
-
-        setLoans(loansResult.data || []);
-
-        setTransactions(
-          transactionsResult.data || []
-        );
-
-        setApplications(
-          applicationsResult.data || []
-        );
+        setLoans(loanRows || []);
+        setTransactions(transactionRows || []);
+        setApplications(applicationRows || []);
       } catch (err) {
         console.error(
           "DASHBOARD ERROR:",
