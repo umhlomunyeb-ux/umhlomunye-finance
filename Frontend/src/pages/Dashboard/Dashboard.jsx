@@ -198,7 +198,7 @@ function StatCard({ title, value, subtitle, icon, onClick }) {
   );
 }
 
-export default function Dashboard() {
+export default function Dashboard({ mobileCardsOnly = false } = {}) {
   const navigate = useNavigate();
 
   const [loans, setLoans] = useState([]);
@@ -615,6 +615,7 @@ export default function Dashboard() {
 
   return (
     <Box sx={{ width: "100%" }}>
+      {!mobileCardsOnly && <>
       {/* HEADER */}
       <Stack
         direction={{
@@ -639,6 +640,8 @@ export default function Dashboard() {
           </Typography>
         </Box>
       </Stack>
+
+      </>}
 
       {/* ERROR */}
       {error && (
@@ -670,17 +673,15 @@ export default function Dashboard() {
         sx={{
           width: "100%",
           display: "grid",
-          gridTemplateColumns: {
-            xs: "1fr",
-            sm: "repeat(2, minmax(0, 1fr))",
-            md: "repeat(4, minmax(0, 1fr))",
-          },
+          gridTemplateColumns: mobileCardsOnly
+            ? { xs: "repeat(2, minmax(0, 1fr))", sm: "repeat(2, minmax(0, 1fr))", md: "repeat(3, minmax(0, 1fr))" }
+            : { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))", md: "repeat(4, minmax(0, 1fr))" },
           gridTemplateRows: {
             xs: "auto",
             sm: "auto",
             md: "repeat(2, minmax(190px, 1fr))",
           },
-          gap: 2.5,
+          gap: mobileCardsOnly ? 1.25 : 2.5,
           mb: 3,
           alignItems: "stretch",
         }}
@@ -737,7 +738,7 @@ export default function Dashboard() {
             CARD 4 - SPANS BOTH ROWS */}
         <Box
           sx={{
-            display: "flex",
+            display: mobileCardsOnly ? "none" : "flex",
             minWidth: 0,
 
             gridColumn: {
@@ -949,6 +950,7 @@ export default function Dashboard() {
         </Box>
       </Box>
 
+      {!mobileCardsOnly && <>
       {/* UPCOMING INTEREST */}
       <Card
         elevation={2}
@@ -1204,6 +1206,7 @@ export default function Dashboard() {
         by the Supabase loan engine. The dashboard
         only displays the database values.
       </Alert>
+      </>}
       <Dialog
         open={Boolean(selectedCardDetails)}
         onClose={() => setSelectedCard(null)}
