@@ -213,35 +213,44 @@ export default function LoanTable({ refreshKey, search = "" }) {
    */
   const searchTerm = search.trim().toLowerCase();
 
-  const filteredLoans = loans.filter((loan) => {
-    if (!searchTerm) {
-      return true;
-    }
+  const filteredLoans = loans
+    .filter((loan) => {
+      const status = String(loan.loan_status || "").toLowerCase();
 
-    const loanNumber = String(loan.loan_number || "").toLowerCase();
+      // Completed loans remain available in statements/history, not the main Loans list.
+      if (status === "completed") return false;
 
-    const customerNumber = String(
-      loan.customers?.customer_number || ""
-    ).toLowerCase();
+      // Only void records may remain visible after being soft-deleted.
+      if (loan.is_deleted && status !== "void") return false;
 
-    const firstName = String(
-      loan.customers?.first_name || ""
-    ).toLowerCase();
+      if (!searchTerm) return true;
 
-    const lastName = String(
-      loan.customers?.last_name || ""
-    ).toLowerCase();
+      const loanNumber = String(loan.loan_number || "").toLowerCase();
+      const customerNumber = String(
+        loan.customers?.customer_number || ""
+      ).toLowerCase();
+      const firstName = String(
+        loan.customers?.first_name || ""
+      ).toLowerCase();
+      const lastName = String(
+        loan.customers?.last_name || ""
+      ).toLowerCase();
+      const fullName = `${firstName} ${lastName}`.trim();
 
-    const fullName = `${firstName} ${lastName}`.trim();
-
-    return (
-      loanNumber.includes(searchTerm) ||
-      customerNumber.includes(searchTerm) ||
-      firstName.includes(searchTerm) ||
-      lastName.includes(searchTerm) ||
-      fullName.includes(searchTerm)
-    );
-  });
+      return (
+        loanNumber.includes(searchTerm) ||
+        customerNumber.includes(searchTerm) ||
+        firstName.includes(searchTerm) ||
+        lastName.includes(searchTerm) ||
+        fullName.includes(searchTerm)
+      );
+    })
+    // Keep void loans visible for audit/history, always after non-void loans.
+    .sort((a, b) => {
+      const aIsVoid = String(a.loan_status || "").toLowerCase() === "void";
+      const bIsVoid = String(b.loan_status || "").toLowerCase() === "void";
+      return Number(aIsVoid) - Number(bIsVoid);
+    });
 
   if (loading) {
     return <CircularProgress />;
