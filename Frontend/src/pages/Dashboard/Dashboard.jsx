@@ -73,6 +73,15 @@ function formatDateTime(value) {
   });
 }
 
+function isInCurrentCalendarMonth(value) {
+  if (!value) return false;
+  const date = new Date(value);
+  const now = new Date();
+  return !Number.isNaN(date.getTime()) &&
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth();
+}
+
 function getCustomerName(loan) {
   if (!loan?.customers) return "Unknown customer";
 
@@ -448,13 +457,18 @@ export default function Dashboard() {
     [transactions]
   );
 
+  const currentMonthPaymentTransactions = useMemo(
+    () => paymentTransactions.filter((transaction) => isInCurrentCalendarMonth(transaction.transaction_date)),
+    [paymentTransactions]
+  );
+
   const totalPaid = useMemo(
     () =>
-      paymentTransactions.reduce(
+      currentMonthPaymentTransactions.reduce(
         (sum, transaction) => sum + Number(transaction.credit || 0),
         0
       ),
-    [paymentTransactions]
+    [currentMonthPaymentTransactions]
   );
 
   const totalInterest = useMemo(
@@ -472,12 +486,12 @@ export default function Dashboard() {
 
   const interestCollected = useMemo(
     () =>
-      paymentTransactions.reduce(
+      currentMonthPaymentTransactions.reduce(
         (sum, transaction) =>
           sum + Number(transaction.interest_paid || 0),
         0
       ),
-    [paymentTransactions]
+    [currentMonthPaymentTransactions]
   );
 
   const repaymentTransactions = useMemo(
@@ -565,9 +579,9 @@ export default function Dashboard() {
       return {
         title: "Total Paid",
         value: money(totalPaid),
-        formula: "Sum the credit amount on every Payment transaction. This is the total cash received, not principal_amount or loan balance.",
-        source: "public.loan_transactions — transaction_type = Payment",
-        rows: paymentTransactions,
+        formula: "Sum the credit amount on Payment transactions dated in the current calendar month. This is the total cash received, not principal_amount or loan balance.",
+        source: "public.loan_transactions — transaction_type = Payment; transaction_date in the current calendar month",
+        rows: currentMonthPaymentTransactions,
         kind: "transactions",
       };
     }
@@ -576,15 +590,15 @@ export default function Dashboard() {
       return {
         title: "Interest Collected",
         value: money(interestCollected),
-        formula: "Sum interest_paid on Payment transactions only. Interest charged to a loan is not counted as interest received.",
-        source: "public.loan_transactions — transaction_type = Payment",
-        rows: paymentTransactions,
+        formula: "Sum interest_paid on Payment transactions dated in the current calendar month only. Interest charged to a loan is not counted as interest received.",
+        source: "public.loan_transactions — transaction_type = Payment; transaction_date in the current calendar month",
+        rows: currentMonthPaymentTransactions,
         kind: "transactions",
       };
     }
 
     return null;
-  }, [selectedCard, loans, activeLoans, activeBalance, totalDisbursed, totalInterest, totalPaid, paymentTransactions, interestCollected, applications]);
+  }, [selectedCard, loans, activeLoans, activeBalance, totalDisbursed, totalInterest, totalPaid, currentMonthPaymentTransactions, interestCollected, applications]);
 
   if (loading) {
     return (
