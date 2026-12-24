@@ -411,17 +411,19 @@ export default function Dashboard({ mobileCardsOnly = false } = {}) {
     [loans]
   );
 
+  const activeLoanIds = useMemo(
+    () => new Set(activeLoans.map((loan) => loan.id)),
+    [activeLoans]
+  );
+
   const totalDisbursed = useMemo(
     () =>
-      loans.reduce(
+      activeLoans.reduce(
         (sum, loan) =>
-          sum +
-          Number(
-            loan.principal_amount || 0
-          ),
+          sum + Number(loan.principal_amount || 0),
         0
       ),
-    [loans]
+    [activeLoans]
   );
 
   const activeBalance = useMemo(
@@ -441,9 +443,10 @@ export default function Dashboard({ mobileCardsOnly = false } = {}) {
     () =>
       transactions.filter(
         (transaction) =>
-          String(transaction.transaction_type || "").toLowerCase() === "payment"
+          String(transaction.transaction_type || "").toLowerCase() === "payment" &&
+          activeLoanIds.has(transaction.loan_id)
       ),
-    [transactions]
+    [transactions, activeLoanIds]
   );
 
   const currentMonthPaymentTransactions = useMemo(
@@ -462,15 +465,12 @@ export default function Dashboard({ mobileCardsOnly = false } = {}) {
 
   const totalInterest = useMemo(
     () =>
-      loans.reduce(
+      activeLoans.reduce(
         (sum, loan) =>
-          sum +
-          Number(
-            loan.interest_amount || 0
-          ),
+          sum + Number(loan.interest_amount || 0),
         0
       ),
-    [loans]
+    [activeLoans]
   );
 
   const interestCollected = useMemo(
@@ -521,10 +521,10 @@ export default function Dashboard({ mobileCardsOnly = false } = {}) {
     const loanCards = {
       totalLoans: {
         title: "Total Loans",
-        value: loans.length,
-        formula: "Count every non-deleted loan returned by the dashboard loans query.",
-        source: "public.loans — is_deleted = false",
-        rows: loans,
+        value: activeLoans.length,
+        formula: "Count loans whose status is Active and which are not deleted.",
+        source: "public.loans — loan_status = Active; is_deleted = false",
+        rows: activeLoans,
       },
       portfolioBalance: {
         title: "Portfolio Balance",
@@ -536,16 +536,16 @@ export default function Dashboard({ mobileCardsOnly = false } = {}) {
       principalDisbursed: {
         title: "Total Principal Disbursed",
         value: money(totalDisbursed),
-        formula: "Sum principal_amount across all non-deleted loans. Repayments do not reduce principal_amount.",
-        source: "public.loans — is_deleted = false",
-        rows: loans,
+        formula: "Sum principal_amount for active loans only. Repayments do not reduce principal_amount.",
+        source: "public.loans — loan_status = Active; is_deleted = false",
+        rows: activeLoans,
       },
       contractedInterest: {
         title: "Contracted Interest",
         value: money(totalInterest),
-        formula: "Sum interest_amount across all non-deleted loans.",
-        source: "public.loans — is_deleted = false",
-        rows: loans,
+        formula: "Sum interest_amount for active loans only.",
+        source: "public.loans — loan_status = Active; is_deleted = false",
+        rows: activeLoans,
       },
     };
 
@@ -695,8 +695,8 @@ export default function Dashboard({ mobileCardsOnly = false } = {}) {
         >
           <StatCard
             title="Total Loans"
-            value={loans.length}
-            subtitle="All recorded loans"
+            value={activeLoans.length}
+            subtitle="Active loans only"
             icon={<AccountBalanceWalletIcon />}
             onClick={() => setSelectedCard("totalLoans")}
           />
@@ -914,7 +914,7 @@ export default function Dashboard({ mobileCardsOnly = false } = {}) {
           <StatCard
             title="Total Principal Disbursed"
             value={money(totalDisbursed)}
-            subtitle="Total principal issued"
+            subtitle="Principal issued on active loans"
             onClick={() => setSelectedCard("principalDisbursed")}
           />
         </Box>
@@ -929,7 +929,7 @@ export default function Dashboard({ mobileCardsOnly = false } = {}) {
           <StatCard
             title="Contracted Interest"
             value={money(totalInterest)}
-            subtitle="Total interest on recorded loans"
+            subtitle="Contracted interest on active loans"
             onClick={() => setSelectedCard("contractedInterest")}
           />
         </Box>
@@ -1127,7 +1127,7 @@ export default function Dashboard({ mobileCardsOnly = false } = {}) {
                   {repaymentTransactions.map(
                     (transaction) => {
                       const loan =
-                        loans.find(
+                        activeLoans.find(
                           (item) =>
                             item.id ===
                             transaction.loan_id
