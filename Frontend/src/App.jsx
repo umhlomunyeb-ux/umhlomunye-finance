@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
 import Login from "./pages/Login/Login";
 import Dashboard from "./pages/Dashboard/Dashboard";
@@ -23,46 +23,44 @@ import VerifyAgreement from "./pages/Public/VerifyAgreement";
 import Bank from "./pages/Bank/Bank";
 import TestEmail from "./pages/TestEmail";
 import PendingApplications from "./pages/Applications/PendingApplications";
-import MobileApplicationReviews from "./pages/Applications/MobileApplicationReviews";
-import MobileApplicationReview from "./pages/Applications/MobileApplicationReview";
 import MobileLanding from "./mobile/pages/MobileLanding";
+import MobileDashboard from "./mobile/pages/MobileDashboard";
+import MobileOperations from "./mobile/pages/MobileOperations";
 
 export default function App() {
   return (
     <>
       <Toaster position="top-right" />
-
       <BrowserRouter>
         <Routes>
           {/* PUBLIC */}
           <Route path="/" element={<Login />} />
           <Route path="/login" element={<Login />} />
           <Route path="/apply" element={<PublicApplication />} />
+          <Route path="/mobile" element={<MobileLanding />} />
+          <Route path="/mobile/login" element={<Login />} />
 
+          {/* MOBILE: same account/session as desktop; no device pairing */}
           <Route
-            path="/mobile"
-            element={<MobileLanding />}
+            path="/mobile/dashboard"
+            element={
+              <ProtectedRoute redirectTo="/mobile/login">
+                <MobileDashboard />
+              </ProtectedRoute>
+            }
           />
+          <Route
+            path="/mobile/preview"
+            element={<Navigate to="/mobile/dashboard" replace />}
+          />
+          <Route path="/sign-agreement/offline/:agreementId" element={<SignAgreement />} />
+          <Route path="/sign-agreement/:token" element={<SignAgreement />} />
+          <Route path="/verify-statement/:token" element={<VerifyStatement />} />
+          <Route path="/verify-agreement/:token" element={<VerifyAgreement />} />
 
-          <Route
-            path="/sign-agreement/offline/:agreementId"
-            element={<SignAgreement />}
-          />
-
-          <Route
-            path="/sign-agreement/:token"
-            element={<SignAgreement />}
-          />
-
-          <Route
-            path="/verify-statement/:token"
-            element={<VerifyStatement />}
-          />
-
-          <Route
-            path="/verify-agreement/:token"
-            element={<VerifyAgreement />}
-          />
+          <Route path="/mobile/loans" element={<ProtectedRoute redirectTo="/mobile/login"><MobileOperations /></ProtectedRoute>} />
+          <Route path="/mobile/repayments" element={<ProtectedRoute redirectTo="/mobile/login"><MobileOperations /></ProtectedRoute>} />
+          <Route path="/mobile/special-loans" element={<ProtectedRoute redirectTo="/mobile/login"><MobileOperations /></ProtectedRoute>} />
 
           {/* DESKTOP PROTECTED SYSTEM */}
           <Route
@@ -72,90 +70,21 @@ export default function App() {
               </ProtectedRoute>
             }
           >
-            <Route
-              path="/dashboard"
-              element={<Dashboard />}
-            />
-
-            <Route
-              path="/customers"
-              element={<Customers />}
-            />
-
-            <Route
-              path="/customers/:id"
-              element={<CustomerProfile />}
-            />
-
-            <Route
-              path="/loans"
-              element={<Loans />}
-            />
-
-            <Route
-              path="/repayments"
-              element={<Repayments />}
-            />
-
-            <Route
-              path="/statements"
-              element={<Statements />}
-            />
-
-            <Route
-              path="/reports"
-              element={<Reports />}
-            />
-
-            <Route
-              path="/settings"
-              element={<Settings />}
-            />
-
-            <Route
-              path="/documents"
-              element={<Documents />}
-            />
-
-            <Route
-              path="/applications"
-              element={<Applications />}
-            />
-
-            <Route
-              path="/applications/:id"
-              element={<ApplicationReview />}
-            />
-
-            <Route
-              path="/mobile/application-review"
-              element={<MobileApplicationReviews />}
-            />
-
-            <Route
-              path="/mobile/application-review/:id"
-              element={<MobileApplicationReview />}
-            />
-
-            <Route
-              path="/loans/:id"
-              element={<LoanProfile />}
-            />
-
-            <Route
-              path="/bank"
-              element={<Bank />}
-            />
-
-            <Route
-              path="/test-email"
-              element={<TestEmail />}
-            />
-
-            <Route
-              path="/pending-applications"
-              element={<PendingApplications />}
-            />
+            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/customers" element={<Customers />} />
+            <Route path="/customers/:id" element={<CustomerProfile />} />
+            <Route path="/loans" element={<Loans />} />
+            <Route path="/repayments" element={<Repayments />} />
+            <Route path="/statements" element={<Statements />} />
+            <Route path="/reports" element={<Reports />} />
+            <Route path="/settings" element={<Settings />} />
+            <Route path="/documents" element={<Documents />} />
+            <Route path="/applications" element={<Applications />} />
+            <Route path="/applications/:id" element={<ApplicationReview />} />
+            <Route path="/loans/:id" element={<LoanProfile />} />
+            <Route path="/bank" element={<Bank />} />
+            <Route path="/test-email" element={<TestEmail />} />
+            <Route path="/pending-applications" element={<PendingApplications />} />
           </Route>
         </Routes>
       </BrowserRouter>

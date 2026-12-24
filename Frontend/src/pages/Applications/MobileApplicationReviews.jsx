@@ -411,7 +411,7 @@ export default function MobileApplicationReviews() {
           />
 
           <BottomNavigationAction
-            label="Applications"
+            label="Application Review"
             value="applications"
             icon={<DescriptionOutlinedIcon />}
           />

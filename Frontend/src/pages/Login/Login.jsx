@@ -30,18 +30,11 @@ import AccountBalanceWalletOutlinedIcon from "@mui/icons-material/AccountBalance
 
 import { getSystemSettings } from "../../services/settingsService";
 
-const INSTALLATION_ID_STORAGE_KEY =
-  "lms_companion_installation_id";
-
-const DEVICE_ID_STORAGE_KEY =
-  "lms_companion_device_id";
-
 export default function Login() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const fromMobile =
-    Boolean(location.state?.fromMobile);
+  const isMobileLogin = location.pathname === "/mobile/login";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -57,15 +50,6 @@ export default function Login() {
 
   const [companyLogoUrl, setCompanyLogoUrl] =
     useState("");
-
-  const [mobileBrandingLoading, setMobileBrandingLoading] =
-    useState(false);
-
-  const [mobileDeviceChecking, setMobileDeviceChecking] =
-    useState(false);
-
-  const [mobileDeviceValid, setMobileDeviceValid] =
-    useState(!fromMobile);
 
   // ------------------------------------------------------------
   // Forgot password
@@ -87,146 +71,6 @@ export default function Login() {
     useState("");
 
   // ------------------------------------------------------------
-  // Mobile pairing validation
-  // ------------------------------------------------------------
-
-  useEffect(() => {
-    let mounted = true;
-
-    async function validateMobileDevice() {
-      if (!fromMobile) {
-        setMobileDeviceValid(true);
-        return;
-      }
-
-      setMobileDeviceChecking(true);
-      setMobileDeviceValid(false);
-
-      try {
-        let installationId = "";
-        let deviceId = "";
-
-        try {
-          installationId =
-            localStorage.getItem(
-              INSTALLATION_ID_STORAGE_KEY
-            ) || "";
-
-          deviceId =
-            localStorage.getItem(
-              DEVICE_ID_STORAGE_KEY
-            ) || "";
-        } catch (storageError) {
-          console.error(
-            "MOBILE DEVICE STORAGE ERROR:",
-            storageError
-          );
-        }
-
-        if (!installationId || !deviceId) {
-          console.warn(
-            "MOBILE DEVICE NOT PAIRED:",
-            {
-              installationIdPresent:
-                Boolean(installationId),
-              deviceIdPresent:
-                Boolean(deviceId),
-            }
-          );
-
-          if (mounted) {
-            setMobileDeviceValid(false);
-          }
-
-          navigate("/mobile", {
-            replace: true,
-          });
-
-          return;
-        }
-
-        const {
-          data,
-          error,
-        } = await supabase.rpc(
-          "get_mobile_device_status",
-          {
-            p_device_id: deviceId,
-          }
-        );
-
-        if (error) {
-          throw error;
-        }
-
-        const isLinked =
-          data?.is_linked === true;
-
-        const isRevoked =
-          data?.is_revoked === true;
-
-        if (!isLinked || isRevoked) {
-          console.warn(
-            "MOBILE DEVICE NOT AUTHORIZED:",
-            {
-              isLinked,
-              isRevoked,
-            }
-          );
-
-          try {
-            localStorage.removeItem(
-              INSTALLATION_ID_STORAGE_KEY
-            );
-          } catch (storageError) {
-            console.error(
-              "FAILED TO CLEAR INSTALLATION ID:",
-              storageError
-            );
-          }
-
-          if (mounted) {
-            setMobileDeviceValid(false);
-          }
-
-          navigate("/mobile", {
-            replace: true,
-          });
-
-          return;
-        }
-
-        if (mounted) {
-          setMobileDeviceValid(true);
-        }
-      } catch (error) {
-        console.error(
-          "MOBILE DEVICE VALIDATION ERROR:",
-          error
-        );
-
-        if (mounted) {
-          setMobileDeviceValid(false);
-        }
-
-        navigate("/mobile", {
-          replace: true,
-        });
-      } finally {
-        if (mounted) {
-          setMobileDeviceChecking(false);
-        }
-      }
-    }
-
-    validateMobileDevice();
-
-    return () => {
-      mounted = false;
-    };
-  }, [fromMobile, navigate]);
-
-  // ------------------------------------------------------------
   // Load company settings
   // ------------------------------------------------------------
 
@@ -235,68 +79,6 @@ export default function Login() {
 
     async function loadCompanySettings() {
       try {
-        if (fromMobile) {
-          setMobileBrandingLoading(true);
-
-          let installationId = "";
-
-          try {
-            installationId =
-              localStorage.getItem(
-                INSTALLATION_ID_STORAGE_KEY
-              ) || "";
-          } catch (storageError) {
-            console.error(
-              "MOBILE INSTALLATION STORAGE ERROR:",
-              storageError
-            );
-          }
-
-          if (!installationId) {
-            throw new Error(
-              "This mobile device is not linked to an LMS installation."
-            );
-          }
-
-          const {
-            data,
-            error,
-          } = await supabase.rpc(
-            "get_mobile_installation_settings",
-            {
-              p_installation_id:
-                installationId,
-            }
-          );
-
-          if (error) {
-            throw error;
-          }
-
-          if (!data?.success) {
-            throw new Error(
-              data?.message ||
-                "Unable to load the LMS installation."
-            );
-          }
-
-          if (!mounted) return;
-
-          setCompanyName(
-            data.company_name || ""
-          );
-
-          setCompanyLogoUrl(
-            data.company_logo_url || ""
-          );
-
-          return;
-        }
-
-        /*
-         * Desktop login continues using the
-         * existing settings service.
-         */
         const settings =
           await getSystemSettings();
 
@@ -319,10 +101,6 @@ export default function Login() {
 
         setCompanyName("");
         setCompanyLogoUrl("");
-      } finally {
-        if (mounted) {
-          setMobileBrandingLoading(false);
-        }
       }
     }
 
@@ -331,7 +109,7 @@ export default function Login() {
     return () => {
       mounted = false;
     };
-  }, [fromMobile]);
+  }, []);
 
   // ------------------------------------------------------------
   // Login
@@ -345,108 +123,6 @@ export default function Login() {
         "Please enter your email address and password."
       );
       return;
-    }
-
-    // ----------------------------------------------------------
-    // MOBILE PAIRING SECURITY CHECK
-    // ----------------------------------------------------------
-
-    if (fromMobile) {
-      if (
-        mobileDeviceChecking ||
-        !mobileDeviceValid
-      ) {
-        alert(
-          "This device is not paired with an LMS installation."
-        );
-
-        navigate("/mobile", {
-          replace: true,
-        });
-
-        return;
-      }
-
-      let deviceId = "";
-
-      try {
-        deviceId =
-          localStorage.getItem(
-            DEVICE_ID_STORAGE_KEY
-          ) || "";
-      } catch (storageError) {
-        console.error(
-          "MOBILE DEVICE STORAGE ERROR:",
-          storageError
-        );
-      }
-
-      if (!deviceId) {
-        alert(
-          "This device is not paired with an LMS installation."
-        );
-
-        navigate("/mobile", {
-          replace: true,
-        });
-
-        return;
-      }
-
-      // Re-check the pairing immediately before
-      // allowing authentication.
-      const {
-        data: deviceStatus,
-        error: deviceStatusError,
-      } = await supabase.rpc(
-        "get_mobile_device_status",
-        {
-          p_device_id: deviceId,
-        }
-      );
-
-      if (deviceStatusError) {
-        console.error(
-          "MOBILE DEVICE STATUS ERROR:",
-          deviceStatusError
-        );
-
-        alert(
-          "Unable to verify this mobile device. Please pair the device again."
-        );
-
-        navigate("/mobile", {
-          replace: true,
-        });
-
-        return;
-      }
-
-      if (
-        deviceStatus?.is_linked !== true ||
-        deviceStatus?.is_revoked === true
-      ) {
-        try {
-          localStorage.removeItem(
-            INSTALLATION_ID_STORAGE_KEY
-          );
-        } catch (storageError) {
-          console.error(
-            "FAILED TO CLEAR INSTALLATION ID:",
-            storageError
-          );
-        }
-
-        alert(
-          "This device is not paired or its access has been revoked."
-        );
-
-        navigate("/mobile", {
-          replace: true,
-        });
-
-        return;
-      }
     }
 
     setLoading(true);
@@ -465,10 +141,8 @@ export default function Login() {
       return;
     }
 
-    if (fromMobile) {
-      navigate("/mobile/preview", {
-        replace: true,
-      });
+    if (isMobileLogin) {
+      navigate("/mobile/dashboard", { replace: true });
     } else {
       navigate("/dashboard");
     }
@@ -547,15 +221,7 @@ export default function Login() {
     }
   }
 
-  // ------------------------------------------------------------
-  // Mobile validation loading screen
-  // ------------------------------------------------------------
-
-  if (
-    fromMobile &&
-    mobileDeviceChecking
-  ) {
-    return (
+  return (
       <Box
         sx={{
           minHeight: "100vh",
@@ -729,9 +395,7 @@ export default function Login() {
               letterSpacing: "-0.5px",
             }}
           >
-            {mobileBrandingLoading
-              ? "Loading..."
-              : companyName}
+            {companyName}
           </Typography>
 
           <Typography
@@ -910,13 +574,7 @@ export default function Login() {
           variant="contained"
           size="large"
           onClick={login}
-          disabled={
-            loading ||
-            mobileBrandingLoading ||
-            mobileDeviceChecking ||
-            (fromMobile &&
-              !mobileDeviceValid)
-          }
+          disabled={loading}
           sx={{
             height: 52,
             borderRadius: 2,

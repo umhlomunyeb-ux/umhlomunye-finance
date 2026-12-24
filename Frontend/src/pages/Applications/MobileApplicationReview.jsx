@@ -997,7 +997,7 @@ function MobileBottomNavigation({
         />
 
         <BottomNavigationAction
-          label="Applications"
+          label="Application Review"
           value="applications"
           icon={<DescriptionOutlinedIcon />}
         />
