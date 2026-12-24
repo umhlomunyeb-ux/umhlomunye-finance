@@ -86,9 +86,16 @@ function getCustomerName(loan) {
 function StatCard({ title, value, subtitle, icon, onClick }) {
   return (
     <Card
-      component="button"
-      type="button"
+      component="div"
+      role="button"
+      tabIndex={0}
       onClick={onClick}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onClick?.();
+        }
+      }}
       aria-label={`View source records for ${title}`}
       elevation={2}
       sx={{
@@ -543,6 +550,17 @@ export default function Dashboard() {
       return { ...loanCards[selectedCard], kind: "loans" };
     }
 
+    if (selectedCard === "pendingApplications") {
+      return {
+        title: "Pending Applications",
+        value: applications.length,
+        formula: "Count all loan applications whose status is PENDING.",
+        source: "public.loan_applications — status = PENDING",
+        rows: applications,
+        kind: "applications",
+      };
+    }
+
     if (selectedCard === "totalPaid") {
       return {
         title: "Total Paid",
@@ -566,7 +584,7 @@ export default function Dashboard() {
     }
 
     return null;
-  }, [selectedCard, loans, activeLoans, activeBalance, totalDisbursed, totalInterest, totalPaid, paymentTransactions, interestCollected]);
+  }, [selectedCard, loans, activeLoans, activeBalance, totalDisbursed, totalInterest, totalPaid, paymentTransactions, interestCollected, applications]);
 
   if (loading) {
     return (
@@ -734,7 +752,19 @@ export default function Dashboard() {
         >
           <Card
             elevation={2}
+            role="button"
+            tabIndex={0}
+            onClick={() => setSelectedCard("pendingApplications")}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                setSelectedCard("pendingApplications");
+              }
+            }}
             sx={{
+              cursor: "pointer",
+              "&:hover": { boxShadow: 5 },
+              "&:focus-visible": { outline: "3px solid", outlineColor: "primary.main", outlineOffset: 2 },
               borderRadius: 3,
               width: "100%",
               height: "100%",
@@ -820,11 +850,10 @@ export default function Dashboard() {
                               "action.hover",
                           },
                         }}
-                        onClick={() =>
-                          navigate(
-                            `/applications/${application.id}`
-                          )
-                        }
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          navigate(`/applications/${application.id}`);
+                        }}
                       >
                         <Typography fontWeight={700}>
                           {application.application_number ||
@@ -860,9 +889,10 @@ export default function Dashboard() {
                 fullWidth
                 sx={{ mt: 2 }}
                 variant="outlined"
-                onClick={() =>
-                  navigate("/applications")
-                }
+                onClick={(event) => {
+                  event.stopPropagation();
+                  navigate("/applications");
+                }}
               >
                 Review Applications
               </Button>
@@ -1203,6 +1233,33 @@ export default function Dashboard() {
                 <Typography color="text.secondary" sx={{ py: 3, textAlign: "center" }}>
                   No source records were returned for this card.
                 </Typography>
+              ) : selectedCardDetails.kind === "applications" ? (
+                <TableContainer sx={{ maxHeight: 480 }}>
+                  <Table stickyHeader size="small">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell>Application</TableCell>
+                        <TableCell>Applicant</TableCell>
+                        <TableCell>Status</TableCell>
+                        <TableCell>Submitted</TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {selectedCardDetails.rows.map((application) => (
+                        <TableRow key={application.id} hover>
+                          <TableCell>
+                            <Button size="small" onClick={() => navigate(`/applications/${application.id}`)}>
+                              {application.application_number || application.id?.slice(0, 8)}
+                            </Button>
+                          </TableCell>
+                          <TableCell>{application.first_name || application.full_name || "Applicant"}</TableCell>
+                          <TableCell>{application.status || "PENDING"}</TableCell>
+                          <TableCell>{formatDateTime(application.created_at)}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
               ) : selectedCardDetails.kind === "loans" ? (
                 <TableContainer sx={{ maxHeight: 480 }}>
                   <Table stickyHeader size="small">
