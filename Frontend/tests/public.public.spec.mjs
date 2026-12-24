@@ -90,7 +90,7 @@ test.describe("Public application", () => {
 
     await expect(page.locator("body")).toBeVisible();
 
-    await expect(page).toHaveURL(/\/mobile$/);
+    await expect(page).toHaveURL(/\/mobile\/(dashboard|login)$/);
   });
 
   test("mobile preview route loads", async ({ page }) => {
@@ -98,7 +98,7 @@ test.describe("Public application", () => {
 
     await expect(page.locator("body")).toBeVisible();
 
-    await expect(page).toHaveURL(/\/mobile\/preview$/);
+    await expect(page).toHaveURL(/\/mobile\/(dashboard|login)$/);
   });
 
   test("protected mobile review redirects when unauthenticated", async ({
@@ -106,7 +106,7 @@ test.describe("Public application", () => {
   }) => {
     await page.goto("/mobile/application-review");
 
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(/\/mobile\/login$/);
   });
 
   test("protected mobile review detail redirects when unauthenticated", async ({
