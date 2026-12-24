@@ -101,7 +101,6 @@ export default function Login() {
 
         setCompanyName("");
         setCompanyLogoUrl("");
-      } finally {
       }
     }
 
@@ -396,9 +395,7 @@ export default function Login() {
               letterSpacing: "-0.5px",
             }}
           >
-            {mobileBrandingLoading
-              ? "Loading..."
-              : companyName}
+            {companyName}
           </Typography>
 
           <Typography
