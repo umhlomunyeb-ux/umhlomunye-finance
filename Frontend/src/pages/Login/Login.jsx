@@ -222,40 +222,6 @@ export default function Login() {
   }
 
   return (
-      <Box
-        sx={{
-          minHeight: "100vh",
-          width: "100%",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          background:
-            "linear-gradient(135deg, #071A35 0%, #0B3D91 50%, #1257A6 100%)",
-          px: 2,
-        }}
-      >
-        <Stack
-          alignItems="center"
-          spacing={2}
-        >
-          <CircularProgress
-            sx={{ color: "white" }}
-          />
-
-          <Typography
-            sx={{
-              color: "white",
-              fontSize: 14,
-            }}
-          >
-            Verifying device...
-          </Typography>
-        </Stack>
-      </Box>
-    );
-  }
-
-  return (
     <Box
       sx={{
         minHeight: "100vh",
