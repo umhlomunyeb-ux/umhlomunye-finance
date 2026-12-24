@@ -10,6 +10,11 @@ import {
   Chip,
   CircularProgress,
   Divider,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  IconButton,
   Paper,
   Stack,
   Table,
@@ -25,6 +30,7 @@ import AccountBalanceWalletIcon from "@mui/icons-material/AccountBalanceWallet";
 import PaymentsIcon from "@mui/icons-material/Payments";
 import TrendingUpIcon from "@mui/icons-material/TrendingUp";
 import ScheduleIcon from "@mui/icons-material/Schedule";
+import CloseIcon from "@mui/icons-material/Close";
 
 import { supabase } from "../../lib/supabase";
 import { getCurrentUserProfile } from "../../services/userService";
@@ -67,6 +73,27 @@ function formatDateTime(value) {
   });
 }
 
+async function fetchAllRows(queryFactory) {
+  const pageSize = 1000;
+  const rows = [];
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await queryFactory().range(from, from + pageSize - 1);
+    if (error) throw error;
+    rows.push(...(data || []));
+    if (!data || data.length < pageSize) break;
+  }
+  return rows;
+}
+
+function isInCurrentCalendarMonth(value) {
+  if (!value) return false;
+  const date = new Date(value);
+  const now = new Date();
+  return !Number.isNaN(date.getTime()) &&
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth();
+}
+
 function getCustomerName(loan) {
   if (!loan?.customers) return "Unknown customer";
 
@@ -77,11 +104,30 @@ function getCustomerName(loan) {
   );
 }
 
-function StatCard({ title, value, subtitle, icon }) {
+function StatCard({ title, value, subtitle, icon, onClick }) {
   return (
     <Card
+      component="div"
+      role="button"
+      tabIndex={0}
+      onClick={onClick}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onClick?.();
+        }
+      }}
+      aria-label={`View source records for ${title}`}
       elevation={2}
       sx={{
+        textAlign: "left",
+        color: "inherit",
+        font: "inherit",
+        border: 0,
+        cursor: "pointer",
+        transition: "transform 160ms ease, box-shadow 160ms ease",
+        "&:hover": { transform: "translateY(-2px)", boxShadow: 5 },
+        "&:focus-visible": { outline: "3px solid", outlineColor: "primary.main", outlineOffset: 2 },
         height: "100%",
         width: "100%",
         borderRadius: 3,
@@ -158,6 +204,7 @@ export default function Dashboard() {
   const [loans, setLoans] = useState([]);
   const [transactions, setTransactions] = useState([]);
   const [applications, setApplications] = useState([]);
+  const [selectedCard, setSelectedCard] = useState(null);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -216,68 +263,44 @@ export default function Dashboard() {
         setError("");
 
         const [
-          loansResult,
-          transactionsResult,
-          applicationsResult,
+          loanRows,
+          transactionRows,
+          applicationRows,
         ] = await Promise.all([
-          supabase
-            .from("loans")
-            .select(`
-              *,
-              customers (
-                customer_number,
-                first_name,
-                last_name
-              )
-            `)
-            .eq("is_deleted", false)
-            .order("created_at", {
-              ascending: false,
-            }),
+          fetchAllRows(() =>
+            supabase
+              .from("loans")
+              .select(`
+                *,
+                customers (
+                  customer_number,
+                  first_name,
+                  last_name
+                )
+              `)
+              .eq("is_deleted", false)
+              .order("created_at", { ascending: false })
+          ),
 
-          supabase
-            .from("loan_transactions")
-            .select("*")
-            .order("transaction_date", {
-              ascending: false,
-            })
-            .limit(50),
+          fetchAllRows(() =>
+            supabase
+              .from("loan_transactions")
+              .select("*")
+              .order("transaction_date", { ascending: false })
+          ),
 
-          supabase
-            .from("loan_applications")
-            .select("*")
-            .eq("status", "PENDING")
-            .order("created_at", {
-              ascending: false,
-            }),
+          fetchAllRows(() =>
+            supabase
+              .from("loan_applications")
+              .select("*")
+              .eq("status", "PENDING")
+              .order("created_at", { ascending: false })
+          ),
         ]);
 
-        console.log(
-          "PENDING APPLICATION QUERY RESULT:",
-          applicationsResult
-        );
-
-        if (loansResult.error) {
-          throw loansResult.error;
-        }
-
-        if (transactionsResult.error) {
-          throw transactionsResult.error;
-        }
-
-        if (applicationsResult.error) {
-          throw applicationsResult.error;
-        }
-
-        setLoans(loansResult.data || []);
-
-        setTransactions(
-          transactionsResult.data || []
-        );
-
-        setApplications(
-          applicationsResult.data || []
-        );
+        setLoans(loanRows || []);
+        setTransactions(transactionRows || []);
+        setApplications(applicationRows || []);
       } catch (err) {
         console.error(
           "DASHBOARD ERROR:",
@@ -414,17 +437,27 @@ export default function Dashboard() {
     [activeLoans]
   );
 
+  const paymentTransactions = useMemo(
+    () =>
+      transactions.filter(
+        (transaction) =>
+          String(transaction.transaction_type || "").toLowerCase() === "payment"
+      ),
+    [transactions]
+  );
+
+  const currentMonthPaymentTransactions = useMemo(
+    () => paymentTransactions.filter((transaction) => isInCurrentCalendarMonth(transaction.transaction_date)),
+    [paymentTransactions]
+  );
+
   const totalPaid = useMemo(
     () =>
-      loans.reduce(
-        (sum, loan) =>
-          sum +
-          Number(
-            loan.total_paid || 0
-          ),
+      currentMonthPaymentTransactions.reduce(
+        (sum, transaction) => sum + Number(transaction.credit || 0),
         0
       ),
-    [loans]
+    [currentMonthPaymentTransactions]
   );
 
   const totalInterest = useMemo(
@@ -442,41 +475,17 @@ export default function Dashboard() {
 
   const interestCollected = useMemo(
     () =>
-      transactions
-        .filter(
-          (transaction) =>
-            String(
-              transaction.transaction_type ||
-                ""
-            ).toLowerCase() ===
-            "payment"
-        )
-        .reduce(
-          (sum, transaction) =>
-            sum +
-            Number(
-              transaction.interest_amount ??
-                transaction.interest_collected ??
-                0
-            ),
-          0
-        ),
-    [transactions]
+      currentMonthPaymentTransactions.reduce(
+        (sum, transaction) =>
+          sum + Number(transaction.interest_paid || 0),
+        0
+      ),
+    [currentMonthPaymentTransactions]
   );
 
   const repaymentTransactions = useMemo(
-    () =>
-      transactions
-        .filter(
-          (transaction) =>
-            String(
-              transaction.transaction_type ||
-                ""
-            ).toLowerCase() ===
-            "payment"
-        )
-        .slice(0, 10),
-    [transactions]
+    () => paymentTransactions.slice(0, 10),
+    [paymentTransactions]
   );
 
   const upcomingInterest = useMemo(() => {
@@ -505,6 +514,80 @@ export default function Dashboard() {
       )
       .slice(0, 10);
   }, [activeLoans]);
+
+  const selectedCardDetails = useMemo(() => {
+    if (!selectedCard) return null;
+
+    const loanCards = {
+      totalLoans: {
+        title: "Total Loans",
+        value: loans.length,
+        formula: "Count every non-deleted loan returned by the dashboard loans query.",
+        source: "public.loans — is_deleted = false",
+        rows: loans,
+      },
+      portfolioBalance: {
+        title: "Portfolio Balance",
+        value: money(activeBalance),
+        formula: "Sum current_balance for loans whose status is Active.",
+        source: "public.loans — is_deleted = false; loan_status = Active",
+        rows: activeLoans,
+      },
+      principalDisbursed: {
+        title: "Total Principal Disbursed",
+        value: money(totalDisbursed),
+        formula: "Sum principal_amount across all non-deleted loans. Repayments do not reduce principal_amount.",
+        source: "public.loans — is_deleted = false",
+        rows: loans,
+      },
+      contractedInterest: {
+        title: "Contracted Interest",
+        value: money(totalInterest),
+        formula: "Sum interest_amount across all non-deleted loans.",
+        source: "public.loans — is_deleted = false",
+        rows: loans,
+      },
+    };
+
+    if (loanCards[selectedCard]) {
+      return { ...loanCards[selectedCard], kind: "loans" };
+    }
+
+    if (selectedCard === "pendingApplications") {
+      return {
+        title: "Pending Applications",
+        value: applications.length,
+        formula: "Count all loan applications whose status is PENDING.",
+        source: "public.loan_applications — status = PENDING",
+        rows: applications,
+        kind: "applications",
+      };
+    }
+
+    if (selectedCard === "totalPaid") {
+      return {
+        title: "Total Paid",
+        value: money(totalPaid),
+        formula: "Sum the credit amount on Payment transactions dated in the current calendar month. This is the total cash received, not principal_amount or loan balance.",
+        source: "public.loan_transactions — transaction_type = Payment; transaction_date in the current calendar month",
+        rows: currentMonthPaymentTransactions,
+        kind: "transactions",
+      };
+    }
+
+    if (selectedCard === "interestCollected") {
+      return {
+        title: "Interest Collected",
+        value: money(interestCollected),
+        formula: "Sum interest_paid on Payment transactions dated in the current calendar month only. Interest charged to a loan is not counted as interest received.",
+        source: "public.loan_transactions — transaction_type = Payment; transaction_date in the current calendar month",
+        rows: currentMonthPaymentTransactions,
+        kind: "transactions",
+      };
+    }
+
+    return null;
+  }, [selectedCard, loans, activeLoans, activeBalance, totalDisbursed, totalInterest, totalPaid, currentMonthPaymentTransactions, interestCollected, applications]);
 
   if (loading) {
     return (
@@ -614,6 +697,7 @@ export default function Dashboard() {
             value={loans.length}
             subtitle="All recorded loans"
             icon={<AccountBalanceWalletIcon />}
+            onClick={() => setSelectedCard("totalLoans")}
           />
         </Box>
 
@@ -629,6 +713,7 @@ export default function Dashboard() {
             value={money(activeBalance)}
             subtitle="Outstanding active balance"
             icon={<TrendingUpIcon />}
+            onClick={() => setSelectedCard("portfolioBalance")}
           />
         </Box>
 
@@ -644,6 +729,7 @@ export default function Dashboard() {
             value={money(totalPaid)}
             subtitle="All recorded repayments"
             icon={<PaymentsIcon />}
+            onClick={() => setSelectedCard("totalPaid")}
           />
         </Box>
 
@@ -669,7 +755,19 @@ export default function Dashboard() {
         >
           <Card
             elevation={2}
+            role="button"
+            tabIndex={0}
+            onClick={() => setSelectedCard("pendingApplications")}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                setSelectedCard("pendingApplications");
+              }
+            }}
             sx={{
+              cursor: "pointer",
+              "&:hover": { boxShadow: 5 },
+              "&:focus-visible": { outline: "3px solid", outlineColor: "primary.main", outlineOffset: 2 },
               borderRadius: 3,
               width: "100%",
               height: "100%",
@@ -755,11 +853,10 @@ export default function Dashboard() {
                               "action.hover",
                           },
                         }}
-                        onClick={() =>
-                          navigate(
-                            `/applications/${application.id}`
-                          )
-                        }
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          navigate(`/applications/${application.id}`);
+                        }}
                       >
                         <Typography fontWeight={700}>
                           {application.application_number ||
@@ -795,9 +892,10 @@ export default function Dashboard() {
                 fullWidth
                 sx={{ mt: 2 }}
                 variant="outlined"
-                onClick={() =>
-                  navigate("/applications")
-                }
+                onClick={(event) => {
+                  event.stopPropagation();
+                  navigate("/applications");
+                }}
               >
                 Review Applications
               </Button>
@@ -816,6 +914,7 @@ export default function Dashboard() {
             title="Total Principal Disbursed"
             value={money(totalDisbursed)}
             subtitle="Total principal issued"
+            onClick={() => setSelectedCard("principalDisbursed")}
           />
         </Box>
 
@@ -830,6 +929,7 @@ export default function Dashboard() {
             title="Contracted Interest"
             value={money(totalInterest)}
             subtitle="Total interest on recorded loans"
+            onClick={() => setSelectedCard("contractedInterest")}
           />
         </Box>
 
@@ -844,6 +944,7 @@ export default function Dashboard() {
             title="Interest Collected"
             value={money(interestCollected)}
             subtitle="Interest received through repayments"
+            onClick={() => setSelectedCard("interestCollected")}
           />
         </Box>
       </Box>
@@ -1103,6 +1204,146 @@ export default function Dashboard() {
         by the Supabase loan engine. The dashboard
         only displays the database values.
       </Alert>
+      <Dialog
+        open={Boolean(selectedCardDetails)}
+        onClose={() => setSelectedCard(null)}
+        fullWidth
+        maxWidth="lg"
+      >
+        <DialogTitle sx={{ pr: 7 }}>
+          {selectedCardDetails?.title} — source details
+          <IconButton
+            aria-label="Close source details"
+            onClick={() => setSelectedCard(null)}
+            sx={{ position: "absolute", right: 12, top: 12 }}
+          >
+            <CloseIcon />
+          </IconButton>
+        </DialogTitle>
+        <DialogContent dividers>
+          {selectedCardDetails && (
+            <Stack spacing={2}>
+              <Box>
+                <Typography variant="overline" color="text.secondary">Displayed value</Typography>
+                <Typography variant="h5" fontWeight={800}>{selectedCardDetails.value}</Typography>
+              </Box>
+              <Alert severity="info">
+                <Typography variant="body2"><strong>Source:</strong> {selectedCardDetails.source}</Typography>
+                <Typography variant="body2" sx={{ mt: 0.5 }}><strong>Calculation:</strong> {selectedCardDetails.formula}</Typography>
+                <Typography variant="body2" sx={{ mt: 0.5 }}><strong>Records returned:</strong> {selectedCardDetails.rows.length}</Typography>
+              </Alert>
+              {selectedCardDetails.rows.length === 0 ? (
+                <Typography color="text.secondary" sx={{ py: 3, textAlign: "center" }}>
+                  No source records were returned for this card.
+                </Typography>
+              ) : selectedCardDetails.kind === "applications" ? (
+                <TableContainer sx={{ maxHeight: 480 }}>
+                  <Table stickyHeader size="small">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell>Application</TableCell>
+                        <TableCell>Applicant</TableCell>
+                        <TableCell>Status</TableCell>
+                        <TableCell>Submitted</TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {selectedCardDetails.rows.map((application) => (
+                        <TableRow key={application.id} hover>
+                          <TableCell>
+                            <Button size="small" onClick={() => navigate(`/applications/${application.id}`)}>
+                              {application.application_number || application.id?.slice(0, 8)}
+                            </Button>
+                          </TableCell>
+                          <TableCell>{application.first_name || application.full_name || "Applicant"}</TableCell>
+                          <TableCell>{application.status || "PENDING"}</TableCell>
+                          <TableCell>{formatDateTime(application.created_at)}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              ) : selectedCardDetails.kind === "loans" ? (
+                <TableContainer sx={{ maxHeight: 480 }}>
+                  <Table stickyHeader size="small">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell>Loan</TableCell>
+                        <TableCell>Customer</TableCell>
+                        <TableCell>Status</TableCell>
+                        <TableCell align="right">Principal</TableCell>
+                        <TableCell align="right">Contracted interest</TableCell>
+                        <TableCell align="right">Outstanding balance</TableCell>
+                        <TableCell align="right">Total paid</TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {selectedCardDetails.rows.map((loan) => (
+                        <TableRow key={loan.id} hover>
+                          <TableCell>
+                            <Button size="small" onClick={() => navigate(`/loans/${loan.id}`)}>
+                              {loan.loan_number || loan.id?.slice(0, 8)}
+                            </Button>
+                          </TableCell>
+                          <TableCell>{getCustomerName(loan)}</TableCell>
+                          <TableCell>{loan.loan_status || "-"}</TableCell>
+                          <TableCell align="right">{money(loan.principal_amount)}</TableCell>
+                          <TableCell align="right">{money(loan.interest_amount)}</TableCell>
+                          <TableCell align="right">{money(loan.current_balance)}</TableCell>
+                          <TableCell align="right">{money(loan.total_paid)}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              ) : (
+                <TableContainer sx={{ maxHeight: 480 }}>
+                  <Table stickyHeader size="small">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell>Date</TableCell>
+                        <TableCell>Loan</TableCell>
+                        <TableCell>Transaction</TableCell>
+                        <TableCell>Description</TableCell>
+                        <TableCell align="right">Debit</TableCell>
+                        <TableCell align="right">Credit</TableCell>
+                        <TableCell align="right">Interest received</TableCell>
+                        <TableCell align="right">Balance</TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {selectedCardDetails.rows.map((transaction) => {
+                        const loan = loans.find((item) => item.id === transaction.loan_id);
+                        return (
+                          <TableRow key={transaction.id} hover>
+                            <TableCell>{formatDateTime(transaction.transaction_date)}</TableCell>
+                            <TableCell>
+                              {loan ? (
+                                <Button size="small" onClick={() => navigate(`/loans/${loan.id}`)}>
+                                  {loan.loan_number || loan.id.slice(0, 8)}
+                                </Button>
+                              ) : transaction.loan_id?.slice(0, 8) || "-"}
+                            </TableCell>
+                            <TableCell>{transaction.transaction_type || "-"}</TableCell>
+                            <TableCell>{transaction.description || "-"}</TableCell>
+                            <TableCell align="right">{money(transaction.debit)}</TableCell>
+                            <TableCell align="right">{money(transaction.credit)}</TableCell>
+                            <TableCell align="right">{money(transaction.interest_paid)}</TableCell>
+                            <TableCell align="right">{money(transaction.balance)}</TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              )}
+            </Stack>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setSelectedCard(null)}>Close</Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 }
