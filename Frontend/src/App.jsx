@@ -53,23 +53,6 @@ export default function App() {
             path="/mobile/preview"
             element={<Navigate to="/mobile/dashboard" replace />}
           />
-          <Route
-            path="/mobile/application-review"
-            element={
-              <ProtectedRoute redirectTo="/mobile/login">
-                <MobileApplicationReviews />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/mobile/application-review/:id"
-            element={
-              <ProtectedRoute redirectTo="/mobile/login">
-                <MobileApplicationReview />
-              </ProtectedRoute>
-            }
-          />
-
           <Route path="/sign-agreement/offline/:agreementId" element={<SignAgreement />} />
           <Route path="/sign-agreement/:token" element={<SignAgreement />} />
           <Route path="/verify-statement/:token" element={<VerifyStatement />} />
