@@ -23,10 +23,9 @@ import VerifyAgreement from "./pages/Public/VerifyAgreement";
 import Bank from "./pages/Bank/Bank";
 import TestEmail from "./pages/TestEmail";
 import PendingApplications from "./pages/Applications/PendingApplications";
-import MobileApplicationReviews from "./pages/Applications/MobileApplicationReviews";
-import MobileApplicationReview from "./pages/Applications/MobileApplicationReview";
 import MobileLanding from "./mobile/pages/MobileLanding";
 import MobileDashboard from "./mobile/pages/MobileDashboard";
+import MobileOperations from "./mobile/pages/MobileOperations";
 
 export default function App() {
   return (
@@ -75,6 +74,10 @@ export default function App() {
           <Route path="/sign-agreement/:token" element={<SignAgreement />} />
           <Route path="/verify-statement/:token" element={<VerifyStatement />} />
           <Route path="/verify-agreement/:token" element={<VerifyAgreement />} />
+
+          <Route path="/mobile/loans" element={<ProtectedRoute redirectTo="/mobile/login"><MobileOperations /></ProtectedRoute>} />
+          <Route path="/mobile/repayments" element={<ProtectedRoute redirectTo="/mobile/login"><MobileOperations /></ProtectedRoute>} />
+          <Route path="/mobile/special-loans" element={<ProtectedRoute redirectTo="/mobile/login"><MobileOperations /></ProtectedRoute>} />
 
           {/* DESKTOP PROTECTED SYSTEM */}
           <Route
