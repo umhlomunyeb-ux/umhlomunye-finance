@@ -30,7 +30,7 @@ export default function MobileDashboard() {
       <Paper elevation={8} sx={{ position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 100, borderTop: "1px solid", borderColor: "divider" }}>
         <BottomNavigation value="home" showLabels onChange={(_, value) => { if (value === "applications") navigate("/mobile/application-review"); }}>
           <BottomNavigationAction label="Dashboard" value="home" icon={<HomeOutlinedIcon />} />
-          <BottomNavigationAction label="Applications" value="applications" icon={<DescriptionOutlinedIcon />} />
+          <BottomNavigationAction label="Application Review" value="applications" icon={<DescriptionOutlinedIcon />} />
         </BottomNavigation>
       </Paper>
     </Box>
