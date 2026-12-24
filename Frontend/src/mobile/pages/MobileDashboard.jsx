@@ -1,10 +1,9 @@
 import { useNavigate } from "react-router-dom";
-import { Box, BottomNavigation, BottomNavigationAction, Paper, Typography } from "@mui/material";
-import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
-import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
+import { Box, Typography } from "@mui/material";
 import LogoutOutlinedIcon from "@mui/icons-material/LogoutOutlined";
 import Dashboard from "../../pages/Dashboard/Dashboard";
 import { supabase } from "../../lib/supabase";
+import MobileBottomNavigation from "../components/MobileBottomNavigation";
 
 export default function MobileDashboard() {
   const navigate = useNavigate();
@@ -27,12 +26,7 @@ export default function MobileDashboard() {
         </Box>
       </Box>
       <Box sx={{ p: { xs: 1.5, sm: 2 } }}><Dashboard /></Box>
-      <Paper elevation={8} sx={{ position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 100, borderTop: "1px solid", borderColor: "divider" }}>
-        <BottomNavigation value="home" showLabels onChange={(_, value) => { if (value === "applications") navigate("/mobile/application-review"); }}>
-          <BottomNavigationAction label="Dashboard" value="home" icon={<HomeOutlinedIcon />} />
-          <BottomNavigationAction label="Application Review" value="applications" icon={<DescriptionOutlinedIcon />} />
-        </BottomNavigation>
-      </Paper>
+      <MobileBottomNavigation />
     </Box>
   );
 }
