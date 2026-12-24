@@ -5,6 +5,8 @@ import Dashboard from "../../pages/Dashboard/Dashboard";
 import { supabase } from "../../lib/supabase";
 import MobileBottomNavigation from "../components/MobileBottomNavigation";
 
+const isUmhlomunyeFinance = import.meta.env.VITE_APP_CLIENT === "umhlomunye";
+
 export default function MobileDashboard() {
   const navigate = useNavigate();
 
@@ -25,7 +27,9 @@ export default function MobileDashboard() {
           <LogoutOutlinedIcon fontSize="small" /> Sign out
         </Box>
       </Box>
-      <Box sx={{ p: { xs: 1.5, sm: 2 } }}><Dashboard mobileCardsOnly /></Box>
+      <Box sx={{ p: { xs: 1.5, sm: 2 } }}>
+        <Dashboard mobileCardsOnly={isUmhlomunyeFinance} />
+      </Box>
       <MobileBottomNavigation />
     </Box>
   );
