@@ -101,6 +101,15 @@ test.describe("Public application", () => {
     await expect(page).toHaveURL(/\/mobile\/(dashboard|login)$/);
   });
 
+  test("mobile login page offers shared-account sign-in", async ({
+    page,
+  }) => {
+    await page.goto("/mobile/login");
+    await expect(page.getByRole("textbox", { name: /email address/i })).toBeVisible();
+    await expect(page.getByLabel(/password/i)).toBeVisible();
+    await expect(page.getByRole("button", { name: /sign in/i })).toBeVisible();
+  });
+
   test("protected mobile review redirects when unauthenticated", async ({
     page,
   }) => {
