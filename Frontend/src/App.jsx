@@ -26,7 +26,6 @@ import PendingApplications from "./pages/Applications/PendingApplications";
 import MobileApplicationReviews from "./pages/Applications/MobileApplicationReviews";
 import MobileApplicationReview from "./pages/Applications/MobileApplicationReview";
 import MobileLanding from "./mobile/pages/MobileLanding";
-import MobileLogin from "./mobile/pages/MobileLogin";
 import MobileDashboard from "./mobile/pages/MobileDashboard";
 
 export default function App() {
@@ -40,7 +39,7 @@ export default function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/apply" element={<PublicApplication />} />
           <Route path="/mobile" element={<MobileLanding />} />
-          <Route path="/mobile/login" element={<MobileLogin />} />
+          <Route path="/mobile/login" element={<Login />} />
 
           {/* MOBILE: same account/session as desktop; no device pairing */}
           <Route
