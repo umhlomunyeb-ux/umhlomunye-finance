@@ -25,7 +25,7 @@ export default function MobileDashboard() {
           <LogoutOutlinedIcon fontSize="small" /> Sign out
         </Box>
       </Box>
-      <Box sx={{ p: { xs: 1.5, sm: 2 } }}><Dashboard /></Box>
+      <Box sx={{ p: { xs: 1.5, sm: 2 } }}><Dashboard mobileCardsOnly /></Box>
       <MobileBottomNavigation />
     </Box>
   );
