@@ -42,6 +42,7 @@ export default function Login() {
 
   const fromMobile =
     Boolean(location.state?.fromMobile);
+  const isMobileLogin = location.pathname === "/mobile/login";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -465,10 +466,10 @@ export default function Login() {
       return;
     }
 
-    if (fromMobile) {
-      navigate("/mobile/preview", {
-        replace: true,
-      });
+    if (isMobileLogin) {
+      navigate("/mobile/dashboard", { replace: true });
+    } else if (fromMobile) {
+      navigate("/mobile/preview", { replace: true });
     } else {
       navigate("/dashboard");
     }
