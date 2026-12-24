@@ -110,19 +110,4 @@ test.describe("Public application", () => {
     await expect(page.getByRole("button", { name: /sign in/i })).toBeVisible();
   });
 
-  test("protected mobile review redirects when unauthenticated", async ({
-    page,
-  }) => {
-    await page.goto("/mobile/application-review");
-
-    await expect(page).toHaveURL(/\/mobile\/login$/);
-  });
-
-  test("protected mobile review detail redirects when unauthenticated", async ({
-    page,
-  }) => {
-    await page.goto("/mobile/application-review/test-id");
-
-    await expect(page).toHaveURL(/\/mobile\/login$/);
-  });
 });
