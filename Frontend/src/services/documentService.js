@@ -1140,7 +1140,6 @@ export async function getDocuments({
       [
         `document_name.ilike.%${escaped}%`,
         `document_type.ilike.%${escaped}%`,
-        `customer_id_number_snapshot.ilike.%${escaped}%`,
         `loan_number_snapshot.ilike.%${escaped}%`,
         `company_name_snapshot.ilike.%${escaped}%`,
       ].join(",")
@@ -3256,7 +3255,7 @@ export async function getCompanyDocumentContext() {
   return {
     companyName:
       settings?.company_name ||
-      "Company",
+      "Umhlomunye Finance",
 
     companyAddress:
       settings?.company_address ||

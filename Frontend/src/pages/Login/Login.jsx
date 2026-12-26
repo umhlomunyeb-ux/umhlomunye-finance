@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { supabase } from "../../lib/supabase";
+
 import {
   useLocation,
   useNavigate,
@@ -16,7 +16,6 @@ import {
   DialogContent,
   DialogTitle,
   InputAdornment,
-  IconButton,
   Stack,
   TextField,
   Typography,
@@ -24,17 +23,27 @@ import {
 
 import EmailOutlinedIcon from "@mui/icons-material/EmailOutlined";
 import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
-import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
-import VisibilityOffOutlinedIcon from "@mui/icons-material/VisibilityOffOutlined";
 import AccountBalanceWalletOutlinedIcon from "@mui/icons-material/AccountBalanceWalletOutlined";
 
 import { getSystemSettings } from "../../services/settingsService";
+
+import {
+  signIn,
+  resetPasswordForEmail,
+} from "../../services/authService";
+
+const INSTALLATION_ID_STORAGE_KEY =
+  "lms_companion_installation_id";
+
+const DEVICE_ID_STORAGE_KEY =
+  "lms_companion_device_id";
 
 export default function Login() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const isMobileLogin = location.pathname === "/mobile/login";
+  const fromMobile =
+    Boolean(location.state?.fromMobile);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -50,6 +59,15 @@ export default function Login() {
 
   const [companyLogoUrl, setCompanyLogoUrl] =
     useState("");
+
+  const [mobileBrandingLoading, setMobileBrandingLoading] =
+    useState(false);
+
+  const [mobileDeviceChecking, setMobileDeviceChecking] =
+    useState(false);
+
+  const [mobileDeviceValid, setMobileDeviceValid] =
+    useState(!fromMobile);
 
   // ------------------------------------------------------------
   // Forgot password
@@ -71,6 +89,146 @@ export default function Login() {
     useState("");
 
   // ------------------------------------------------------------
+  // Mobile pairing validation
+  // ------------------------------------------------------------
+
+  useEffect(() => {
+    let mounted = true;
+
+    async function validateMobileDevice() {
+      if (!fromMobile) {
+        setMobileDeviceValid(true);
+        return;
+      }
+
+      setMobileDeviceChecking(true);
+      setMobileDeviceValid(false);
+
+      try {
+        let installationId = "";
+        let deviceId = "";
+
+        try {
+          installationId =
+            localStorage.getItem(
+              INSTALLATION_ID_STORAGE_KEY
+            ) || "";
+
+          deviceId =
+            localStorage.getItem(
+              DEVICE_ID_STORAGE_KEY
+            ) || "";
+        } catch (storageError) {
+          console.error(
+            "MOBILE DEVICE STORAGE ERROR:",
+            storageError
+          );
+        }
+
+        if (!installationId || !deviceId) {
+          console.warn(
+            "MOBILE DEVICE NOT PAIRED:",
+            {
+              installationIdPresent:
+                Boolean(installationId),
+              deviceIdPresent:
+                Boolean(deviceId),
+            }
+          );
+
+          if (mounted) {
+            setMobileDeviceValid(false);
+          }
+
+          navigate("/mobile", {
+            replace: true,
+          });
+
+          return;
+        }
+
+        const {
+          data,
+          error,
+        } = await supabase.rpc(
+          "get_mobile_device_status",
+          {
+            p_device_id: deviceId,
+          }
+        );
+
+        if (error) {
+          throw error;
+        }
+
+        const isLinked =
+          data?.is_linked === true;
+
+        const isRevoked =
+          data?.is_revoked === true;
+
+        if (!isLinked || isRevoked) {
+          console.warn(
+            "MOBILE DEVICE NOT AUTHORIZED:",
+            {
+              isLinked,
+              isRevoked,
+            }
+          );
+
+          try {
+            localStorage.removeItem(
+              INSTALLATION_ID_STORAGE_KEY
+            );
+          } catch (storageError) {
+            console.error(
+              "FAILED TO CLEAR INSTALLATION ID:",
+              storageError
+            );
+          }
+
+          if (mounted) {
+            setMobileDeviceValid(false);
+          }
+
+          navigate("/mobile", {
+            replace: true,
+          });
+
+          return;
+        }
+
+        if (mounted) {
+          setMobileDeviceValid(true);
+        }
+      } catch (error) {
+        console.error(
+          "MOBILE DEVICE VALIDATION ERROR:",
+          error
+        );
+
+        if (mounted) {
+          setMobileDeviceValid(false);
+        }
+
+        navigate("/mobile", {
+          replace: true,
+        });
+      } finally {
+        if (mounted) {
+          setMobileDeviceChecking(false);
+        }
+      }
+    }
+
+    validateMobileDevice();
+
+    return () => {
+      mounted = false;
+    };
+  }, [fromMobile, navigate]);
+
+  // ------------------------------------------------------------
   // Load company settings
   // ------------------------------------------------------------
 
@@ -79,6 +237,68 @@ export default function Login() {
 
     async function loadCompanySettings() {
       try {
+        if (fromMobile) {
+          setMobileBrandingLoading(true);
+
+          let installationId = "";
+
+          try {
+            installationId =
+              localStorage.getItem(
+                INSTALLATION_ID_STORAGE_KEY
+              ) || "";
+          } catch (storageError) {
+            console.error(
+              "MOBILE INSTALLATION STORAGE ERROR:",
+              storageError
+            );
+          }
+
+          if (!installationId) {
+            throw new Error(
+              "This mobile device is not linked to an LMS installation."
+            );
+          }
+
+          const {
+            data,
+            error,
+          } = await supabase.rpc(
+            "get_mobile_installation_settings",
+            {
+              p_installation_id:
+                installationId,
+            }
+          );
+
+          if (error) {
+            throw error;
+          }
+
+          if (!data?.success) {
+            throw new Error(
+              data?.message ||
+                "Unable to load the LMS installation."
+            );
+          }
+
+          if (!mounted) return;
+
+          setCompanyName(
+            data.company_name || ""
+          );
+
+          setCompanyLogoUrl(
+            data.company_logo_url || ""
+          );
+
+          return;
+        }
+
+        /*
+         * Desktop login continues using the
+         * existing settings service.
+         */
         const settings =
           await getSystemSettings();
 
@@ -101,6 +321,10 @@ export default function Login() {
 
         setCompanyName("");
         setCompanyLogoUrl("");
+      } finally {
+        if (mounted) {
+          setMobileBrandingLoading(false);
+        }
       }
     }
 
@@ -109,7 +333,7 @@ export default function Login() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [fromMobile]);
 
   // ------------------------------------------------------------
   // Login
@@ -125,15 +349,116 @@ export default function Login() {
       return;
     }
 
+    // ----------------------------------------------------------
+    // MOBILE PAIRING SECURITY CHECK
+    // ----------------------------------------------------------
+
+    if (fromMobile) {
+      if (
+        mobileDeviceChecking ||
+        !mobileDeviceValid
+      ) {
+        alert(
+          "This device is not paired with an LMS installation."
+        );
+
+        navigate("/mobile", {
+          replace: true,
+        });
+
+        return;
+      }
+
+      let deviceId = "";
+
+      try {
+        deviceId =
+          localStorage.getItem(
+            DEVICE_ID_STORAGE_KEY
+          ) || "";
+      } catch (storageError) {
+        console.error(
+          "MOBILE DEVICE STORAGE ERROR:",
+          storageError
+        );
+      }
+
+      if (!deviceId) {
+        alert(
+          "This device is not paired with an LMS installation."
+        );
+
+        navigate("/mobile", {
+          replace: true,
+        });
+
+        return;
+      }
+
+      // Re-check the pairing immediately before
+      // allowing authentication.
+      const {
+        data: deviceStatus,
+        error: deviceStatusError,
+      } = await supabase.rpc(
+        "get_mobile_device_status",
+        {
+          p_device_id: deviceId,
+        }
+      );
+
+      if (deviceStatusError) {
+        console.error(
+          "MOBILE DEVICE STATUS ERROR:",
+          deviceStatusError
+        );
+
+        alert(
+          "Unable to verify this mobile device. Please pair the device again."
+        );
+
+        navigate("/mobile", {
+          replace: true,
+        });
+
+        return;
+      }
+
+      if (
+        deviceStatus?.is_linked !== true ||
+        deviceStatus?.is_revoked === true
+      ) {
+        try {
+          localStorage.removeItem(
+            INSTALLATION_ID_STORAGE_KEY
+          );
+        } catch (storageError) {
+          console.error(
+            "FAILED TO CLEAR INSTALLATION ID:",
+            storageError
+          );
+        }
+
+        alert(
+          "This device is not paired or its access has been revoked."
+        );
+
+        navigate("/mobile", {
+          replace: true,
+        });
+
+        return;
+      }
+    }
+
     setLoading(true);
 
     const {
       error,
-    } =
-      await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      });
+    } = await signIn(
+      email.trim(),
+      password
+    );
 
     if (error) {
       alert(error.message);
@@ -141,8 +466,10 @@ export default function Login() {
       return;
     }
 
-    if (isMobileLogin) {
-      navigate("/mobile/dashboard", { replace: true });
+    if (fromMobile) {
+      navigate("/mobile/preview", {
+        replace: true,
+      });
     } else {
       navigate("/dashboard");
     }
@@ -192,7 +519,7 @@ export default function Login() {
       const {
         error,
       } =
-        await supabase.auth.resetPasswordForEmail(
+        await resetPasswordForEmail(
           emailAddress,
           {
             redirectTo: redirectUrl,
@@ -219,6 +546,48 @@ export default function Login() {
     } finally {
       setResetLoading(false);
     }
+  }
+
+  // ------------------------------------------------------------
+  // Mobile validation loading screen
+  // ------------------------------------------------------------
+
+  if (
+    fromMobile &&
+    mobileDeviceChecking
+  ) {
+    return (
+      <Box
+        sx={{
+          minHeight: "100vh",
+          width: "100%",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          background:
+            "linear-gradient(135deg, #071A35 0%, #0B3D91 50%, #1257A6 100%)",
+          px: 2,
+        }}
+      >
+        <Stack
+          alignItems="center"
+          spacing={2}
+        >
+          <CircularProgress
+            sx={{ color: "white" }}
+          />
+
+          <Typography
+            sx={{
+              color: "white",
+              fontSize: 14,
+            }}
+          >
+            Verifying device...
+          </Typography>
+        </Stack>
+      </Box>
+    );
   }
 
   return (
@@ -361,7 +730,9 @@ export default function Login() {
               letterSpacing: "-0.5px",
             }}
           >
-            {companyName}
+            {mobileBrandingLoading
+              ? "Loading..."
+              : companyName}
           </Typography>
 
           <Typography
@@ -471,10 +842,10 @@ export default function Login() {
               ),
               endAdornment: (
                 <InputAdornment position="end">
-                  <IconButton
-                    edge="end"
+                  <button
+                    type="button"
                     onClick={() =>
-                      setShowPassword((current) => !current)
+                      setShowPassword((visible) => !visible)
                     }
                     onMouseDown={(event) =>
                       event.preventDefault()
@@ -485,17 +856,73 @@ export default function Login() {
                         : "Show password"
                     }
                     aria-pressed={showPassword}
+                    style={{
+                      border: 0,
+                      background: "transparent",
+                      padding: 6,
+                      margin: 0,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      cursor: "pointer",
+                      color: "#64748B",
+                    }}
                   >
                     {showPassword ? (
-                      <VisibilityOffOutlinedIcon
-                        sx={{ color: "#64748B" }}
-                      />
+                      <svg
+                        width="22"
+                        height="22"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        xmlns="http://www.w3.org/2000/svg"
+                        aria-hidden="true"
+                      >
+                        <path
+                          d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                        <circle
+                          cx="12"
+                          cy="12"
+                          r="2.5"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                        />
+                      </svg>
                     ) : (
-                      <VisibilityOutlinedIcon
-                        sx={{ color: "#64748B" }}
-                      />
+                      <svg
+                        width="22"
+                        height="22"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        xmlns="http://www.w3.org/2000/svg"
+                        aria-hidden="true"
+                      >
+                        <path
+                          d="M3 3l18 18"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                        />
+                        <path
+                          d="M10.6 5.2A10.7 10.7 0 0 1 12 5c6.5 0 10 7 10 7a18.5 18.5 0 0 1-3.1 3.8M6.2 6.2C3.4 8.1 2 12 2 12s3.5 7 10 7c1.5 0 2.8-.3 4-.8"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                        <path
+                          d="M9.9 9.9a3 3 0 0 0 4.2 4.2"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                        />
+                      </svg>
                     )}
-                  </IconButton>
+                  </button>
                 </InputAdornment>
               ),
             },
@@ -540,7 +967,13 @@ export default function Login() {
           variant="contained"
           size="large"
           onClick={login}
-          disabled={loading}
+          disabled={
+            loading ||
+            mobileBrandingLoading ||
+            mobileDeviceChecking ||
+            (fromMobile &&
+              !mobileDeviceValid)
+          }
           sx={{
             height: 52,
             borderRadius: 2,

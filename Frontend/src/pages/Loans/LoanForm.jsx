@@ -22,7 +22,6 @@ export default function LoanForm({
   customer,
   onClose,
   onSaved,
-  skipDocumentCheck = false,
 }) {
   const [settings, setSettings] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -58,7 +57,7 @@ export default function LoanForm({
   }, [open]);
 
   // ===========================================================
-  // SET VERIFIED CUSTOMER
+  // SET SELECTED CUSTOMER
   // ===========================================================
 
   useEffect(() => {
@@ -323,7 +322,7 @@ export default function LoanForm({
 
       if (!customer?.id) {
         throw new Error(
-          "A verified customer is required before creating a loan."
+          "Please select a customer before creating a loan."
         );
       }
 
@@ -410,10 +409,6 @@ export default function LoanForm({
         next_interest_date:
           loan.next_interest_date || null,
 
-        // Records whether the normal customer
-        // document validation was intentionally skipped.
-        document_check_skipped:
-          Boolean(skipDocumentCheck),
       };
 
       await addLoan(loanData);
@@ -538,7 +533,7 @@ export default function LoanForm({
           </Typography>
 
           <Typography color="text.secondary">
-            Create a new loan for the verified customer.
+            Record a new loan for the selected customer.
           </Typography>
         </Box>
 
@@ -569,7 +564,7 @@ export default function LoanForm({
         )}
 
         {/* =====================================================
-            VERIFIED CUSTOMER
+            SELECTED CUSTOMER
         ====================================================== */}
 
         <Paper
@@ -585,14 +580,12 @@ export default function LoanForm({
             fontWeight="bold"
             gutterBottom
           >
-            Verified Customer
+            Customer
           </Typography>
 
           {!customer ? (
             <Alert severity="error">
-              No verified customer is available.
-              Please close this form and verify the
-              customer's ID number first.
+              No customer is selected. Please close this form and choose a customer.
             </Alert>
           ) : (
             <Box
@@ -629,19 +622,6 @@ export default function LoanForm({
 
                 <Typography fontWeight="bold">
                   {getCustomerName()}
-                </Typography>
-              </Box>
-
-              <Box>
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                >
-                  ID Number
-                </Typography>
-
-                <Typography fontWeight="bold">
-                  {customer.id_number || "-"}
                 </Typography>
               </Box>
 
@@ -822,6 +802,18 @@ export default function LoanForm({
                   </Typography>
                 </Box>
               </Box>
+            )}
+          {loan.principal_amount &&
+            Number(loan.principal_amount) >= Number(settings?.minimum_loan_amount || 0) &&
+            Number(loan.principal_amount) <= Number(settings?.maximum_loan_amount || 0) && (
+              <Alert severity="info" sx={{ mt: 2 }}>
+                An initial 40% interest charge is added when the loan is issued. If any balance remains
+                8 days after the first scheduled payment date, one additional 40% charge is applied
+                to that remaining balance. This additional charge is applied only once.
+                {loan.term_months === 2
+                  ? " The two instalments are calculated to be equal."
+                  : ""}
+              </Alert>
             )}
         </Paper>
 
@@ -1030,20 +1022,6 @@ export default function LoanForm({
                 ? `${settings.interest_cycle_days} days at ${settings.interest_cycle_time} (${settings.timezone})`
                 : "Disabled"}
             </Typography>
-          </Alert>
-        )}
-
-        {/* =====================================================
-            DOCUMENT CHECK STATUS
-        ====================================================== */}
-
-        {skipDocumentCheck && (
-          <Alert
-            severity="warning"
-            sx={{ mb: 3 }}
-          >
-            Customer document checking was skipped for
-            this loan.
           </Alert>
         )}
 

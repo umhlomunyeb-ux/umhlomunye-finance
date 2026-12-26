@@ -3,8 +3,6 @@ import { useNavigate, useParams } from "react-router-dom";
 
 import {
   Alert,
-  BottomNavigation,
-  BottomNavigationAction,
   Box,
   Button,
   Card,
@@ -16,17 +14,14 @@ import {
   DialogContent,
   DialogTitle,
   Divider,
-  Paper,
   Stack,
   TextField,
   Typography,
 } from "@mui/material";
 
-import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
-import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
-
 import { supabase } from "../../lib/supabase";
-import { findCustomerByIdNumber } from "../../services/customerService";
+import { getCustomerById } from "../../services/customerService";
+import SharedMobileBottomNavigation from "../../mobile/components/MobileBottomNavigation";
 
 export default function MobileApplicationReview() {
   const { id } = useParams();
@@ -63,7 +58,7 @@ export default function MobileApplicationReview() {
 
       setApplication(data);
 
-      if (data.id_number) {
+      if (data.customer_id) {
         await findApplicationCustomer(data);
       } else {
         setCustomer(null);
@@ -83,28 +78,29 @@ export default function MobileApplicationReview() {
       setCustomerError("");
       setCustomer(null);
 
-      if (!applicationData.id_number) return null;
+      if (!applicationData.customer_id) {
+        setCustomerError(
+          "No existing customer is linked to this application."
+        );
+        return null;
+      }
 
-      const existingCustomer = await findCustomerByIdNumber(
-        applicationData.id_number
+      const existingCustomer = await getCustomerById(
+        applicationData.customer_id
       );
 
       if (!existingCustomer) {
         setCustomerError(
-          "No existing customer was found with this ID number."
+          "The linked customer record could not be found."
         );
         return null;
       }
 
       setCustomer(existingCustomer);
       return existingCustomer;
-    } catch (err) {
-      console.error("Unable to identify customer:", err);
-
-      setCustomerError(
-        err?.message || "Unable to identify the customer."
-      );
-
+    } catch (error) {
+      console.error("APPLICATION CUSTOMER LOOKUP ERROR:", error);
+      setCustomerError(error.message || "Unable to check the customer record.");
       return null;
     } finally {
       setCustomerLoading(false);
@@ -338,17 +334,6 @@ export default function MobileApplicationReview() {
     }
   }
 
-  function handleNavigation(value) {
-    if (value === "home") {
-      navigate("/mobile/preview");
-      return;
-    }
-
-    if (value === "applications") {
-      navigate("/mobile/application-review");
-    }
-  }
-
   if (loading) {
     return (
       <Box
@@ -565,6 +550,15 @@ export default function MobileApplicationReview() {
               <InfoRow
                 label="Address"
                 value={application.physical_address || "-"}
+              />
+
+              <InfoRow
+                label="Work Address"
+                value={application.work_address || "-"}
+              />
+              <InfoRow
+                label="Work Telephone Number"
+                value={application.work_telephone || "-"}
               />
             </Stack>
           </CardContent>
@@ -957,55 +951,9 @@ export default function MobileApplicationReview() {
   );
 }
 
-function MobileBottomNavigation({
-  navigate,
-  current,
-}) {
-  return (
-    <Paper
-      elevation={8}
-      sx={{
-        position: "fixed",
-        bottom: 0,
-        left: 0,
-        right: 0,
-        zIndex: 100,
-        borderTop: "1px solid",
-        borderColor: "divider",
-      }}
-    >
-      <BottomNavigation
-        value={current}
-        onChange={(_, value) => {
-          if (value === "home") {
-            navigate("/mobile/preview");
-          }
-
-          if (value === "applications") {
-            navigate("/mobile/application-review");
-          }
-        }}
-        showLabels
-        sx={{
-          height: 56,
-        }}
-      >
-        <BottomNavigationAction
-          label="Home"
-          value="home"
-          icon={<HomeOutlinedIcon />}
-        />
-
-        <BottomNavigationAction
-          label="Application Review"
-          value="applications"
-          icon={<DescriptionOutlinedIcon />}
-        />
-      </BottomNavigation>
-    </Paper>
-  );
+function MobileBottomNavigation() {
+  return <SharedMobileBottomNavigation />;
 }
-
 function Section({ title, children }) {
   return (
     <Card sx={{ mb: 1.5 }}>

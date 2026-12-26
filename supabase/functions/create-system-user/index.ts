@@ -13,16 +13,8 @@ Deno.serve(async (req) => {
 
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const publishableKeys = JSON.parse(
-  Deno.env.get("SUPABASE_PUBLISHABLE_KEYS")!
-    );
-
-    const secretKeys = JSON.parse(
-      Deno.env.get("SUPABASE_SECRET_KEYS")!
-    );
-
-    const supabasePublishableKey = publishableKeys["default"];
-    const secretKey = secretKeys["default"];
+    const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
     const authHeader = req.headers.get("Authorization");
 
@@ -32,7 +24,7 @@ Deno.serve(async (req) => {
 
     const supabase = createClient(
       supabaseUrl,
-      supabasePublishableKey,
+      supabaseAnonKey,
       {
         global: {
           headers: {
@@ -53,7 +45,7 @@ Deno.serve(async (req) => {
 
     const adminClient = createClient(
       supabaseUrl,
-      secretKey
+      serviceRoleKey
     );
 
     const { data: isAdmin, error: adminError } =

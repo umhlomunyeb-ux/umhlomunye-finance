@@ -10,17 +10,18 @@ import {
   Button,
   Grid,
   TextField,
+  Chip,
 } from "@mui/material";
 
 import toast from "react-hot-toast";
+import ContentCopyIcon from "@mui/icons-material/ContentCopy";
+import { supabase } from "../../lib/supabase";
 
 import {
   updateCustomer,
+  getCustomerById,
 } from "../../services/customerService";
 
-import { parseSouthAfricanId } from "../../utils/saIdValidator";
-
-import { supabase } from "../../lib/supabase";
 
 export default function CustomerProfile() {
   const { id } = useParams();
@@ -30,6 +31,8 @@ export default function CustomerProfile() {
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [updateLink, setUpdateLink] = useState("");
+  const [generatingUpdateLink, setGeneratingUpdateLink] = useState(false);
 
   useEffect(() => {
     loadCustomer();
@@ -40,16 +43,7 @@ export default function CustomerProfile() {
       setLoading(true);
       setError("");
 
-      const { data, error } = await supabase
-        .from("customers")
-        .select("*")
-        .eq("id", id)
-        .single();
-
-      if (error) {
-        throw error;
-      }
-
+      const data = await getCustomerById(id);
       setCustomer(data);
     } catch (err) {
       console.error(err);
@@ -59,31 +53,31 @@ export default function CustomerProfile() {
     }
   }
 
+  async function handleGenerateUpdateLink() {
+    try {
+      setGeneratingUpdateLink(true);
+      const { data, error: rpcError } = await supabase.rpc("create_customer_information_update_link", {
+        p_customer_id: id,
+      });
+      if (rpcError) throw rpcError;
+      const link = `${window.location.origin}/update-information/${data}`;
+      setUpdateLink(link);
+      try {
+        await navigator.clipboard.writeText(link);
+        toast.success("Customer update link copied. It expires in 7 days and can be used once.");
+      } catch {
+        toast.success("Customer update link generated. Copy it from the field below.");
+      }
+    } catch (err) {
+      toast.error(err.message || "Unable to generate customer update link.");
+    } finally {
+      setGeneratingUpdateLink(false);
+    }
+  }
+
   function handleChange(e) {
     const { name, value } = e.target;
-
-    let updatedCustomer = {
-      ...customer,
-      [name]: value,
-    };
-
-    // Automatically regenerate DOB and gender
-    // when the ID number changes.
-    if (name === "id_number" && value.length === 13) {
-      const result = parseSouthAfricanId(value);
-
-      if (result.valid) {
-        updatedCustomer.date_of_birth = result.birthDate;
-        updatedCustomer.gender = result.gender;
-      } else {
-        toast.error(result.message);
-
-        updatedCustomer.date_of_birth = "";
-        updatedCustomer.gender = "";
-      }
-    }
-
-    setCustomer(updatedCustomer);
+    setCustomer((previous) => ({ ...previous, [name]: value }));
   }
 
   async function handleSave() {
@@ -94,24 +88,16 @@ export default function CustomerProfile() {
         toast.error("First name is required.");
         return;
       }
-
       if (!customer.last_name?.trim()) {
         toast.error("Last name is required.");
         return;
       }
-
-      if (!customer.id_number?.trim()) {
-        toast.error("ID number is required.");
-        return;
-      }
-
       if (!customer.cellphone?.trim()) {
         toast.error("Cellphone is required.");
         return;
       }
-
-      if (customer.id_number.length !== 13) {
-        toast.error("ID number must contain exactly 13 digits.");
+      if (!customer.email?.trim()) {
+        toast.error("Email address is required.");
         return;
       }
 
@@ -126,25 +112,18 @@ export default function CustomerProfile() {
         occupation: customer.occupation || null,
         employer: customer.employer || null,
         monthly_income:
-          customer.monthly_income === "" ||
-          customer.monthly_income === null
+          customer.monthly_income === "" || customer.monthly_income === null
             ? null
             : Number(customer.monthly_income),
       };
 
       await updateCustomer(id, updatedCustomer);
-
       toast.success("Customer updated successfully.");
-
       setEditing(false);
-
       await loadCustomer();
     } catch (err) {
       console.error("Error updating customer:", err);
-
-      toast.error(
-        err.message || "Failed to update customer."
-      );
+      toast.error(err.message || "Failed to update customer.");
     } finally {
       setSaving(false);
     }
@@ -161,9 +140,7 @@ export default function CustomerProfile() {
   if (error) {
     return (
       <Box sx={{ p: 3 }}>
-        <Typography color="error">
-          {error}
-        </Typography>
+        <Typography color="error">{error}</Typography>
       </Box>
     );
   }
@@ -171,34 +148,38 @@ export default function CustomerProfile() {
   if (!customer) {
     return (
       <Box sx={{ p: 3 }}>
-        <Typography>
-          Customer not found.
-        </Typography>
+        <Typography>Customer not found.</Typography>
       </Box>
     );
   }
 
   return (
     <Box sx={{ p: 3 }}>
-
       <Box
         sx={{
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
           mb: 3,
+          flexWrap: "wrap",
+          gap: 2,
         }}
       >
-        <Typography variant="h4">
-          Customer Profile
-        </Typography>
+        <Box>
+          <Typography variant="h4">Customer Profile</Typography>
+          <Box sx={{ display: "flex", gap: 1, mt: 1, flexWrap: "wrap" }}>
+            <Chip label="Loan eligibility up to R6,000" color="primary" variant="outlined" />
+          </Box>
+        </Box>
 
-        <Box sx={{ display: "flex", gap: 1 }}>
+        <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
           {!editing && (
-            <Button
-              variant="contained"
-              onClick={() => setEditing(true)}
-            >
+            <Button variant="outlined" onClick={handleGenerateUpdateLink} disabled={generatingUpdateLink}>
+              {generatingUpdateLink ? "Generating..." : "Generate Update Link"}
+            </Button>
+          )}
+          {!editing && (
+            <Button variant="contained" onClick={() => setEditing(true)}>
               Edit Customer
             </Button>
           )}
@@ -215,38 +196,31 @@ export default function CustomerProfile() {
               >
                 Cancel
               </Button>
-
-              <Button
-                variant="contained"
-                onClick={handleSave}
-                disabled={saving}
-              >
+              <Button variant="contained" onClick={handleSave} disabled={saving}>
                 {saving ? "Saving..." : "Save Changes"}
               </Button>
             </>
           )}
 
-          <Button
-            component={Link}
-            to="/customers"
-            variant="outlined"
-          >
+          <Button component={Link} to="/customers" variant="outlined">
             Back
           </Button>
         </Box>
       </Box>
 
+      {updateLink && (
+        <Paper sx={{ p: 2, mb: 3 }}>
+          <Typography variant="subtitle1">Customer information update link</Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>Share this link with the customer in person, on WhatsApp, by SMS, or through another trusted channel. No OTP or registered contact details are required. It expires in 7 days and can be used once.</Typography>
+          <TextField fullWidth size="small" value={updateLink} InputProps={{ readOnly: true }} />
+          <Button sx={{ mt: 1 }} startIcon={<ContentCopyIcon />} onClick={() => navigator.clipboard.writeText(updateLink).then(() => toast.success("Link copied."))}>Copy link</Button>
+        </Paper>
+      )}
+
       <Grid container spacing={3}>
-
-        {/* PERSONAL INFORMATION */}
-
         <Grid item xs={12} md={6}>
           <Paper sx={{ p: 3 }}>
-
-            <Typography variant="h6">
-              Personal Information
-            </Typography>
-
+            <Typography variant="h6">Personal Information</Typography>
             <Divider sx={{ my: 2 }} />
 
             <TextField
@@ -256,7 +230,6 @@ export default function CustomerProfile() {
               InputProps={{ readOnly: true }}
               sx={{ mb: 2 }}
             />
-
             <TextField
               fullWidth
               label="First Name"
@@ -266,7 +239,6 @@ export default function CustomerProfile() {
               disabled={!editing}
               sx={{ mb: 2 }}
             />
-
             <TextField
               fullWidth
               label="Last Name"
@@ -276,45 +248,40 @@ export default function CustomerProfile() {
               disabled={!editing}
               sx={{ mb: 2 }}
             />
-
             <TextField
               fullWidth
               label="ID Number"
               name="id_number"
-              value={customer.id_number || ""}
-              onChange={handleChange}
-              disabled={!editing}
-              inputProps={{ maxLength: 13 }}
+              type="password"
+              value={customer.id_number ? "*************" : "Not provided"}
+              disabled
               sx={{ mb: 2 }}
             />
-
             <TextField
               fullWidth
               label="Date of Birth"
+              name="date_of_birth"
+              type="date"
               value={customer.date_of_birth || ""}
-              InputProps={{ readOnly: true }}
+              onChange={handleChange}
+              disabled={!editing}
+              InputLabelProps={{ shrink: true }}
               sx={{ mb: 2 }}
             />
-
             <TextField
               fullWidth
               label="Gender"
+              name="gender"
               value={customer.gender || ""}
-              InputProps={{ readOnly: true }}
+              onChange={handleChange}
+              disabled={!editing}
             />
-
           </Paper>
         </Grid>
 
-        {/* CONTACT INFORMATION */}
-
         <Grid item xs={12} md={6}>
           <Paper sx={{ p: 3 }}>
-
-            <Typography variant="h6">
-              Contact Information
-            </Typography>
-
+            <Typography variant="h6">Contact Information</Typography>
             <Divider sx={{ my: 2 }} />
 
             <TextField
@@ -326,7 +293,6 @@ export default function CustomerProfile() {
               disabled={!editing}
               sx={{ mb: 2 }}
             />
-
             <TextField
               fullWidth
               label="Alternative Phone"
@@ -336,9 +302,10 @@ export default function CustomerProfile() {
               disabled={!editing}
               sx={{ mb: 2 }}
             />
-
             <TextField
+              required
               fullWidth
+              type="email"
               label="Email"
               name="email"
               value={customer.email || ""}
@@ -346,7 +313,6 @@ export default function CustomerProfile() {
               disabled={!editing}
               sx={{ mb: 2 }}
             />
-
             <TextField
               fullWidth
               label="Physical Address"
@@ -358,7 +324,6 @@ export default function CustomerProfile() {
               rows={2}
               sx={{ mb: 2 }}
             />
-
             <TextField
               fullWidth
               label="Postal Address"
@@ -367,23 +332,14 @@ export default function CustomerProfile() {
               onChange={handleChange}
               disabled={!editing}
             />
-
           </Paper>
         </Grid>
 
-        {/* EMPLOYMENT */}
-
         <Grid item xs={12}>
           <Paper sx={{ p: 3 }}>
-
-            <Typography variant="h6">
-              Employment & Income
-            </Typography>
-
+            <Typography variant="h6">Employment & Income</Typography>
             <Divider sx={{ my: 2 }} />
-
             <Grid container spacing={2}>
-
               <Grid item xs={12} md={4}>
                 <TextField
                   fullWidth
@@ -394,7 +350,6 @@ export default function CustomerProfile() {
                   disabled={!editing}
                 />
               </Grid>
-
               <Grid item xs={12} md={4}>
                 <TextField
                   fullWidth
@@ -405,7 +360,6 @@ export default function CustomerProfile() {
                   disabled={!editing}
                 />
               </Grid>
-
               <Grid item xs={12} md={4}>
                 <TextField
                   fullWidth
@@ -417,14 +371,10 @@ export default function CustomerProfile() {
                   disabled={!editing}
                 />
               </Grid>
-
             </Grid>
-
           </Paper>
         </Grid>
-
       </Grid>
-
     </Box>
   );
 }

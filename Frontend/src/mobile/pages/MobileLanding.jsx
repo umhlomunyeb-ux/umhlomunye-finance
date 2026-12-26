@@ -1,12 +1,10 @@
-import { useContext } from "react";
-import { Navigate } from "react-router-dom";
-import { Box, CircularProgress } from "@mui/material";
+import { useContext, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { Box, CircularProgress, Typography } from "@mui/material";
 import { AuthContext } from "../../context/AuthContext";
-
 export default function MobileLanding() {
   const { user, loading } = useContext(AuthContext);
-  if (loading) {
-    return <Box sx={{ minHeight: "100dvh", display: "grid", placeItems: "center" }}><CircularProgress /></Box>;
-  }
-  return <Navigate to={user ? "/mobile/dashboard" : "/mobile/login"} replace />;
+  const navigate = useNavigate();
+  useEffect(() => { if (!loading) navigate(user ? "/mobile/preview" : "/mobile/login", { replace: true }); }, [user, loading, navigate]);
+  return <Box sx={{ minHeight: "100dvh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2 }}><CircularProgress /><Typography color="text.secondary">Opening Umhlomunye Finance...</Typography></Box>;
 }

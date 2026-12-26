@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import QRCode from "qrcode";
 
 import {
   Alert,
@@ -34,9 +33,7 @@ import RestartAltIcon from "@mui/icons-material/RestartAlt";
 import PersonAddIcon from "@mui/icons-material/PersonAdd";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import SmartphoneIcon from "@mui/icons-material/Smartphone";
-import QrCode2Icon from "@mui/icons-material/QrCode2";
 import DeleteIcon from "@mui/icons-material/Delete";
-import DevicesIcon from "@mui/icons-material/Devices";
 import CloudUploadIcon from "@mui/icons-material/CloudUpload";
 import ImageIcon from "@mui/icons-material/Image";
 
@@ -46,10 +43,6 @@ import {
   DEFAULT_SETTINGS,
   getSystemSettings,
   updateSystemSettings,
-  createMobilePairing,
-  getMobileDevices,
-  revokeMobileDevice,
-  revokeAllMobileDevices,
 } from "../../services/settingsService";
 
 import {
@@ -108,30 +101,6 @@ export default function Settings() {
      MOBILE APP SETUP
      ============================================================ */
 
-  const [creatingPairing, setCreatingPairing] =
-    useState(false);
-
-  const [pairingResult, setPairingResult] =
-    useState(null);
-
-  const [pairingQrCode, setPairingQrCode] =
-    useState("");
-
-  const [pairingSecondsRemaining, setPairingSecondsRemaining] =
-    useState(0);
-
-  const [mobileDevices, setMobileDevices] =
-    useState([]);
-
-  const [loadingMobileDevices, setLoadingMobileDevices] =
-    useState(false);
-
-  const [revokingDeviceId, setRevokingDeviceId] =
-    useState(null);
-
-  const [revokingAllDevices, setRevokingAllDevices] =
-    useState(false);
-
   const [error, setError] =
     useState("");
 
@@ -187,113 +156,6 @@ export default function Settings() {
     };
   }, [logoPreview]);
 
-  /*
-   * Keep the pairing expiry countdown accurate.
-   */
-  useEffect(() => {
-    if (!pairingResult?.expires_at) {
-      setPairingSecondsRemaining(0);
-      return undefined;
-    }
-
-    function updateCountdown() {
-      const expiresAt =
-        new Date(
-          pairingResult.expires_at
-        ).getTime();
-
-      const remaining =
-        Math.max(
-          0,
-          Math.ceil(
-            (expiresAt - Date.now()) / 1000
-          )
-        );
-
-      setPairingSecondsRemaining(
-        remaining
-      );
-    }
-
-    updateCountdown();
-
-    const interval =
-      window.setInterval(
-        updateCountdown,
-        1000
-      );
-
-    return () =>
-      window.clearInterval(
-        interval
-      );
-  }, [pairingResult]);
-
-  /*
-   * Generate the QR code whenever a new pairing credential is
-   * received.
-   *
-   * Only pairing information is encoded.
-   * No user password or permanent credential is included.
-   */
-  useEffect(() => {
-    let cancelled = false;
-
-    async function generatePairingQr() {
-      if (
-        !pairingResult?.installation_id ||
-        !pairingResult?.pairing_token
-      ) {
-        setPairingQrCode("");
-        return;
-      }
-
-      try {
-        const payload = JSON.stringify({
-          type: "lms_pairing",
-          version: 1,
-          installation_id:
-            pairingResult.installation_id,
-          pairing_token:
-            pairingResult.pairing_token,
-        });
-
-        const dataUrl =
-          await QRCode.toDataURL(
-            payload,
-            {
-              errorCorrectionLevel: "M",
-              margin: 2,
-              width: 320,
-            }
-          );
-
-        if (!cancelled) {
-          setPairingQrCode(dataUrl);
-        }
-      } catch (err) {
-        console.error(
-          "Generate mobile pairing QR error:",
-          err
-        );
-
-        if (!cancelled) {
-          setPairingQrCode("");
-
-          toast.error(
-            "Unable to generate the mobile pairing QR code."
-          );
-        }
-      }
-    }
-
-    generatePairingQr();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [pairingResult]);
-
   async function loadPage() {
     try {
       setLoading(true);
@@ -328,7 +190,6 @@ export default function Settings() {
       if (adminStatus) {
         await Promise.all([
           loadUsers(),
-          loadMobileDevices(),
         ]);
       }
     } catch (err) {
@@ -365,35 +226,6 @@ export default function Settings() {
       );
     } finally {
       setLoadingUsers(false);
-    }
-  }
-
-  async function loadMobileDevices() {
-    if (!isAdmin) return;
-
-    try {
-      setLoadingMobileDevices(true);
-
-      const data =
-        await getMobileDevices();
-
-      setMobileDevices(
-        Array.isArray(data)
-          ? data
-          : []
-      );
-    } catch (err) {
-      console.error(
-        "Mobile devices load error:",
-        err
-      );
-
-      toast.error(
-        err.message ||
-          "Unable to load connected mobile devices."
-      );
-    } finally {
-      setLoadingMobileDevices(false);
     }
   }
 
@@ -642,7 +474,7 @@ export default function Settings() {
       settings.maximum_loan_amount
     );
 
-    const interestRate = Number(
+    const tier1Rate = Number(
       settings.tier_1_interest_rate
     );
 
@@ -700,11 +532,11 @@ export default function Settings() {
     }
 
     if (
-      !Number.isFinite(interestRate) ||
-      interestRate < 0 ||
-      interestRate > 100
+      !Number.isFinite(tier1Rate) ||
+      tier1Rate < 0 ||
+      tier1Rate > 100
     ) {
-      return "Interest rate must be between 0% and 100%.";
+      return "Tier 1 interest rate must be between 0% and 100%.";
     }
 
     if (
@@ -924,234 +756,6 @@ export default function Settings() {
     toast.success(
       "Default rules restored. Click Save to apply them."
     );
-  }
-
-  /* ============================================================
-     MOBILE APP SETUP
-     ============================================================ */
-
-  async function handleGenerateMobilePairing() {
-    if (!isAdmin) {
-      toast.error(
-        "Only administrators can generate mobile pairing credentials."
-      );
-
-      return;
-    }
-
-    try {
-      setCreatingPairing(true);
-
-      setPairingResult(null);
-      setPairingQrCode("");
-      setPairingSecondsRemaining(0);
-
-      const result =
-        await createMobilePairing();
-
-      setPairingResult(result);
-
-      toast.success(
-        "Mobile app pairing generated successfully."
-      );
-    } catch (err) {
-      console.error(
-        "Mobile pairing generation error:",
-        err
-      );
-
-      toast.error(
-        err.message ||
-          "Unable to generate mobile pairing credentials."
-      );
-    } finally {
-      setCreatingPairing(false);
-    }
-  }
-
-  async function handleRevokeMobileDevice(
-    deviceId
-  ) {
-    if (!isAdmin) {
-      toast.error(
-        "Only administrators can revoke mobile devices."
-      );
-
-      return;
-    }
-
-    if (!deviceId) {
-      toast.error(
-        "Mobile device ID is missing."
-      );
-
-      return;
-    }
-
-    const confirmed =
-      window.confirm(
-        "Are you sure you want to revoke this mobile device? The device will need to be paired again before it can connect to this LMS."
-      );
-
-    if (!confirmed) {
-      return;
-    }
-
-    try {
-      setRevokingDeviceId(
-        deviceId
-      );
-
-      await revokeMobileDevice(
-        deviceId
-      );
-
-      toast.success(
-        "Mobile device revoked successfully."
-      );
-
-      await loadMobileDevices();
-    } catch (err) {
-      console.error(
-        "Revoke mobile device error:",
-        err
-      );
-
-      toast.error(
-        err.message ||
-          "Unable to revoke mobile device."
-      );
-    } finally {
-      setRevokingDeviceId(
-        null
-      );
-    }
-  }
-
-  async function handleRevokeAllMobileDevices() {
-    if (!isAdmin) {
-      toast.error(
-        "Only administrators can revoke mobile devices."
-      );
-
-      return;
-    }
-
-    if (!mobileDevices.length) {
-      toast(
-        "There are no connected mobile devices to revoke."
-      );
-
-      return;
-    }
-
-    const confirmed =
-      window.confirm(
-        "Are you sure you want to revoke ALL connected mobile devices? Every device will need to be paired again before it can connect to this LMS."
-      );
-
-    if (!confirmed) {
-      return;
-    }
-
-    try {
-      setRevokingAllDevices(
-        true
-      );
-
-      const result =
-        await revokeAllMobileDevices();
-
-      const count =
-        Number(result) || 0;
-
-      toast.success(
-        count > 0
-          ? `${count} mobile device${count === 1 ? "" : "s"} revoked successfully.`
-          : "All mobile devices have been revoked."
-      );
-
-      await loadMobileDevices();
-    } catch (err) {
-      console.error(
-        "Revoke all mobile devices error:",
-        err
-      );
-
-      toast.error(
-        err.message ||
-          "Unable to revoke mobile devices."
-      );
-    } finally {
-      setRevokingAllDevices(
-        false
-      );
-    }
-  }
-
-  function formatCountdown(seconds) {
-    if (!seconds || seconds <= 0) {
-      return "Expired";
-    }
-
-    const minutes =
-      Math.floor(seconds / 60);
-
-    const remainingSeconds =
-      seconds % 60;
-
-    return `${minutes}:${String(
-      remainingSeconds
-    ).padStart(2, "0")}`;
-  }
-
-  function formatDateTime(value) {
-    if (!value) {
-      return "-";
-    }
-
-    const date =
-      new Date(value);
-
-    if (
-      Number.isNaN(
-        date.getTime()
-      )
-    ) {
-      return "-";
-    }
-
-    return date.toLocaleString(
-      "en-ZA"
-    );
-  }
-
-  function getPushStatus(device) {
-    if (device?.push_enabled) {
-      return {
-        label: "Enabled",
-        color: "success",
-      };
-    }
-
-    return {
-      label: "Disabled",
-      color: "default",
-    };
-  }
-
-  function getDeviceStatus(device) {
-    if (device?.revoked_at) {
-      return {
-        label: "Revoked",
-        color: "error",
-      };
-    }
-
-    return {
-      label: "Connected",
-      color: "success",
-    };
   }
 
   /* ============================================================
@@ -1786,48 +1390,11 @@ export default function Settings() {
                   color="text.secondary"
                   sx={{ mt: 0.5 }}
                 >
-                  Connect the generic LMS Companion app to
-                  this LMS installation.
+                  Open the mobile review branch using the same LMS administrator account.
                 </Typography>
               </Box>
 
-              <Button
-                variant="outlined"
-                startIcon={
-                  <RefreshIcon />
-                }
-                onClick={
-                  loadMobileDevices
-                }
-                disabled={
-                  loadingMobileDevices
-                }
-              >
-                {loadingMobileDevices
-                  ? "Refreshing..."
-                  : "Refresh Devices"}
-              </Button>
             </Stack>
-
-            <Alert
-              severity="info"
-              sx={{ mb: 3 }}
-            >
-              <Typography
-                variant="body2"
-                fontWeight={700}
-                sx={{ mb: 0.5 }}
-              >
-                This mobile app is paired to this LMS
-                installation.
-              </Typography>
-
-              <Typography variant="body2">
-                Pairing does not replace user login. After a
-                phone is paired, the user must still sign in
-                using their normal LMS username and password.
-              </Typography>
-            </Alert>
 
             {/* SYSTEM IDENTITY — MOBILE SETUP ONLY */}
             <Grid
@@ -1876,499 +1443,28 @@ export default function Settings() {
               </Grid>
             </Grid>
 
-            {/* GENERATE PAIRING */}
-            <Card
-              variant="outlined"
-              sx={{ mb: 3 }}
-            >
+            {/* MOBILE APP LANDING PAGE LINK */}
+            <Card variant="outlined" sx={{ mb: 3 }}>
               <CardContent>
-                <Stack
-                  direction="row"
-                  spacing={1}
-                  alignItems="center"
-                  sx={{ mb: 1 }}
-                >
-                  <QrCode2Icon />
-
+                <Stack spacing={2} alignItems="center">
+                  <Stack direction="row" spacing={1} alignItems="center" sx={{ alignSelf: "stretch" }}>
+                    <Typography variant="subtitle1" fontWeight={700}>
+                      Mobile App Link
+                    </Typography>
+                  </Stack>
                   <Typography
-                    variant="subtitle1"
-                    fontWeight={700}
+                    component="a"
+                    href={`${window.location.origin}/mobile`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    variant="body2"
+                    sx={{ overflowWrap: "anywhere", textAlign: "center" }}
                   >
-                    Generate Mobile Pairing
-                  </Typography>
-                </Stack>
-
-                <Typography
-                  variant="body2"
-                  color="text.secondary"
-                  sx={{ mb: 2 }}
-                >
-                  Generate a temporary secure pairing credential.
-                  The QR code and numeric code expire automatically
-                  and can be regenerated at any time.
-                </Typography>
-
-                <Button
-                  variant="contained"
-                  startIcon={
-                    <QrCode2Icon />
-                  }
-                  onClick={
-                    handleGenerateMobilePairing
-                  }
-                  disabled={
-                    creatingPairing
-                  }
-                >
-                  {creatingPairing
-                    ? "Generating..."
-                    : "Generate Pairing"}
-                </Button>
-
-                {pairingResult && (
-                  <Box sx={{ mt: 3 }}>
-                    <Alert
-                      severity={
-                        pairingSecondsRemaining > 0
-                          ? "success"
-                          : "warning"
-                      }
-                      sx={{ mb: 3 }}
-                    >
-                      <Typography
-                        variant="body2"
-                        fontWeight={700}
-                        sx={{ mb: 0.5 }}
-                      >
-                        {pairingSecondsRemaining > 0
-                          ? "Pairing credential ready."
-                          : "This pairing credential has expired."}
-                      </Typography>
-
-                      <Typography variant="body2">
-                        Installation ID:{" "}
-                        {pairingResult.installation_id ||
-                          "-"}
-                      </Typography>
-
-                      <Typography variant="body2">
-                        Expires:{" "}
-                        {formatDateTime(
-                          pairingResult.expires_at
-                        )}
-                      </Typography>
-
-                      <Typography variant="body2">
-                        Time remaining:{" "}
-                        <strong>
-                          {formatCountdown(
-                            pairingSecondsRemaining
-                          )}
-                        </strong>
-                      </Typography>
-                    </Alert>
-
-                    <Grid
-                      container
-                      spacing={3}
-                      alignItems="center"
-                    >
-                      {/* QR */}
-                      <Grid
-                        size={{
-                          xs: 12,
-                          md: 5,
-                        }}
-                      >
-                        <Stack
-                          alignItems="center"
-                          spacing={2}
-                        >
-                          {pairingQrCode ? (
-                            <Box
-                              sx={{
-                                p: 2,
-                                border: "1px solid",
-                                borderColor:
-                                  "divider",
-                                borderRadius: 2,
-                                backgroundColor:
-                                  "white",
-                                display:
-                                  "inline-flex",
-                              }}
-                            >
-                              <img
-                                src={
-                                  pairingQrCode
-                                }
-                                alt="Mobile app pairing QR code"
-                                style={{
-                                  width: 280,
-                                  height: 280,
-                                  display:
-                                    "block",
-                                }}
-                              />
-                            </Box>
-                          ) : (
-                            <CircularProgress />
-                          )}
-
-                          <Typography
-                            variant="caption"
-                            color="text.secondary"
-                            textAlign="center"
-                          >
-                            Scan this QR code using LMS Companion.
-                          </Typography>
-                        </Stack>
-                      </Grid>
-
-                      {/* NUMERIC CODE */}
-                      <Grid
-                        size={{
-                          xs: 12,
-                          md: 7,
-                        }}
-                      >
-                        <Stack
-                          spacing={2}
-                        >
-                          <Box>
-                            <Typography
-                              variant="subtitle2"
-                              fontWeight={700}
-                            >
-                              Numeric Fallback Code
-                            </Typography>
-
-                            <Typography
-                              variant="body2"
-                              color="text.secondary"
-                            >
-                              If QR scanning is unavailable,
-                              enter this code in LMS Companion.
-                            </Typography>
-                          </Box>
-
-                          <Box
-                            sx={{
-                              border: "1px solid",
-                              borderColor:
-                                "divider",
-                              borderRadius: 2,
-                              p: 3,
-                              textAlign:
-                                "center",
-                              backgroundColor:
-                                "action.hover",
-                            }}
-                          >
-                            <Typography
-                              variant="h3"
-                              fontWeight={800}
-                              letterSpacing={4}
-                            >
-                              {pairingResult.numeric_code ||
-                                "--------"}
-                            </Typography>
-                          </Box>
-
-                          <Alert severity="warning">
-                            <Typography variant="body2">
-                              This code is temporary. Do not
-                              share it publicly. Generate a new
-                              pairing if the code is exposed or
-                              the pairing attempt is no longer
-                              trusted.
-                            </Typography>
-                          </Alert>
-                        </Stack>
-                      </Grid>
-                    </Grid>
-                  </Box>
-                )}
-              </CardContent>
-            </Card>
-
-            {/* PAIRING INSTRUCTIONS */}
-            <Card
-              variant="outlined"
-              sx={{ mb: 3 }}
-            >
-              <CardContent>
-                <Typography
-                  variant="subtitle1"
-                  fontWeight={700}
-                  sx={{ mb: 2 }}
-                >
-                  Pairing Instructions
-                </Typography>
-
-                <Stack spacing={1}>
-                  <Typography variant="body2">
-                    <strong>1.</strong> Install and open the
-                    generic <strong>LMS Companion</strong> app.
-                  </Typography>
-
-                  <Typography variant="body2">
-                    <strong>2.</strong> Choose{" "}
-                    <strong>Scan QR Code</strong> or enter the
-                    temporary numeric pairing code.
-                  </Typography>
-
-                  <Typography variant="body2">
-                    <strong>3.</strong> The app connects the
-                    device to this LMS installation.
-                  </Typography>
-
-                  <Typography variant="body2">
-                    <strong>4.</strong> After pairing, sign in
-                    using the normal LMS user credentials.
-                  </Typography>
-
-                  <Typography variant="body2">
-                    <strong>5.</strong> The phone can then
-                    receive notifications from this LMS
-                    installation according to the user's
-                    permissions.
+                    {`${window.location.origin}/mobile`}
                   </Typography>
                 </Stack>
               </CardContent>
             </Card>
-
-            {/* CONNECTED DEVICES */}
-            <Stack
-              direction={{
-                xs: "column",
-                sm: "row",
-              }}
-              justifyContent="space-between"
-              alignItems={{
-                xs: "stretch",
-                sm: "center",
-              }}
-              spacing={2}
-              sx={{ mb: 2 }}
-            >
-              <Box>
-                <Stack
-                  direction="row"
-                  spacing={1}
-                  alignItems="center"
-                >
-                  <DevicesIcon />
-
-                  <Typography
-                    variant="subtitle1"
-                    fontWeight={700}
-                  >
-                    Connected Devices
-                  </Typography>
-                </Stack>
-
-                <Typography
-                  variant="body2"
-                  color="text.secondary"
-                >
-                  Manage phones and other mobile devices
-                  paired to this LMS installation.
-                </Typography>
-              </Box>
-
-              <Button
-                variant="outlined"
-                color="error"
-                startIcon={
-                  <DeleteIcon />
-                }
-                onClick={
-                  handleRevokeAllMobileDevices
-                }
-                disabled={
-                  revokingAllDevices ||
-                  mobileDevices.length === 0
-                }
-              >
-                {revokingAllDevices
-                  ? "Revoking..."
-                  : "Revoke All Devices"}
-              </Button>
-            </Stack>
-
-            {loadingMobileDevices ? (
-              <Box
-                sx={{
-                  display: "flex",
-                  justifyContent:
-                    "center",
-                  py: 4,
-                }}
-              >
-                <CircularProgress />
-              </Box>
-            ) : mobileDevices.length === 0 ? (
-              <Alert severity="info">
-                No mobile devices are currently connected
-                to this LMS installation.
-              </Alert>
-            ) : (
-              <TableContainer>
-                <Table>
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>
-                        Device
-                      </TableCell>
-
-                      <TableCell>
-                        Platform
-                      </TableCell>
-
-                      <TableCell>
-                        App Version
-                      </TableCell>
-
-                      <TableCell>
-                        Paired
-                      </TableCell>
-
-                      <TableCell>
-                        Last Seen
-                      </TableCell>
-
-                      <TableCell>
-                        Push
-                      </TableCell>
-
-                      <TableCell>
-                        Status
-                      </TableCell>
-
-                      <TableCell align="right">
-                        Action
-                      </TableCell>
-                    </TableRow>
-                  </TableHead>
-
-                  <TableBody>
-                    {mobileDevices.map(
-                      (device) => {
-                        const pushStatus =
-                          getPushStatus(
-                            device
-                          );
-
-                        const deviceStatus =
-                          getDeviceStatus(
-                            device
-                          );
-
-                        return (
-                          <TableRow
-                            key={
-                              device.id
-                            }
-                          >
-                            <TableCell>
-                              <Typography
-                                variant="body2"
-                                fontWeight={600}
-                              >
-                                {device.device_name ||
-                                  "Unknown device"}
-                              </Typography>
-
-                              <Typography
-                                variant="caption"
-                                color="text.secondary"
-                              >
-                                {device.device_id ||
-                                  "-"}
-                              </Typography>
-                            </TableCell>
-
-                            <TableCell>
-                              {device.platform ||
-                                "-"}
-                            </TableCell>
-
-                            <TableCell>
-                              {device.app_version ||
-                                "-"}
-                            </TableCell>
-
-                            <TableCell>
-                              {formatDateTime(
-                                device.paired_at
-                              )}
-                            </TableCell>
-
-                            <TableCell>
-                              {formatDateTime(
-                                device.last_seen_at
-                              )}
-                            </TableCell>
-
-                            <TableCell>
-                              <Chip
-                                label={
-                                  pushStatus.label
-                                }
-                                color={
-                                  pushStatus.color
-                                }
-                                size="small"
-                              />
-                            </TableCell>
-
-                            <TableCell>
-                              <Chip
-                                label={
-                                  deviceStatus.label
-                                }
-                                color={
-                                  deviceStatus.color
-                                }
-                                size="small"
-                              />
-                            </TableCell>
-
-                            <TableCell align="right">
-                              {!device.revoked_at && (
-                                <Button
-                                  size="small"
-                                  color="error"
-                                  variant="outlined"
-                                  startIcon={
-                                    <DeleteIcon />
-                                  }
-                                  onClick={() =>
-                                    handleRevokeMobileDevice(
-                                      device.id
-                                    )
-                                  }
-                                  disabled={
-                                    revokingDeviceId ===
-                                    device.id
-                                  }
-                                >
-                                  {revokingDeviceId ===
-                                  device.id
-                                    ? "Revoking..."
-                                    : "Revoke"}
-                                </Button>
-                              )}
-                            </TableCell>
-                          </TableRow>
-                        );
-                      }
-                    )}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-            )}
           </CardContent>
         </Card>
       )}
@@ -2393,13 +1489,19 @@ export default function Settings() {
             These rules determine the pricing and term of new loans.
           </Typography>
 
-          <Alert
-            severity="info"
-            sx={{ mb: 3 }}
-          >
-            All loans are charged a flat interest rate of{" "}
-            <strong>{settings.tier_1_interest_rate}%</strong>.
-          </Alert>
+          {settings &&
+            settings.tier_1_interest_rate != null && (
+              <Alert
+                severity="info"
+                sx={{ mb: 3 }}
+              >
+                <strong>
+                  Current loan pricing:
+                </strong>{" "}
+                All loan amounts are charged a flat interest rate of{" "}
+                {settings.tier_1_interest_rate}%.
+              </Alert>
+            )}
 
           <Grid
             container
@@ -2470,19 +1572,17 @@ export default function Settings() {
             {/* FLAT INTEREST RATE */}
             <Grid size={{ xs: 12 }}>
               <Divider sx={{ my: 1 }} />
-
               <Typography
                 variant="subtitle1"
                 fontWeight={700}
               >
                 Interest Rate
               </Typography>
-
               <Typography
                 variant="body2"
                 color="text.secondary"
               >
-                A single 40% monthly interest rate applies to every loan amount.
+                The same interest rate applies to every loan amount.
               </Typography>
             </Grid>
 
@@ -2530,8 +1630,7 @@ export default function Settings() {
                 color="text.secondary"
                 sx={{ mb: 2 }}
               >
-                The loan term is automatically selected from
-                these amount ranges when a new loan is calculated.
+                Loans below R5,000 are repaid over 1 month. Loans from R5,000 up to R6,000 are repaid over 2 months.
               </Typography>
             </Grid>
 
@@ -2555,7 +1654,7 @@ export default function Settings() {
               <TextField
                 fullWidth
                 type="number"
-                label="Term 1 Maximum Amount"
+                label="Term 1 Maximum Amount (below R5,000)"
                 value={
                   settings.term_1_max_amount ?? ""
                 }
@@ -2626,7 +1725,7 @@ export default function Settings() {
               <TextField
                 fullWidth
                 type="number"
-                label="Term 2 Maximum Amount"
+                label="Term 2 Maximum Amount (R6,000 maximum)"
                 value={
                   settings.term_2_max_amount ?? ""
                 }
@@ -2866,7 +1965,7 @@ export default function Settings() {
             <Typography>
               All loan amounts:{" "}
               <strong>
-                {settings.tier_1_interest_rate}% interest
+                {settings.tier_1_interest_rate}%
               </strong>
             </Typography>
 

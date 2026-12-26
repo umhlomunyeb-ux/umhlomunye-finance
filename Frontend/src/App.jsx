@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 import Login from "./pages/Login/Login";
 import Dashboard from "./pages/Dashboard/Dashboard";
@@ -10,57 +10,57 @@ import Reports from "./pages/Reports/Reports";
 import Settings from "./pages/Settings/Settings";
 import Documents from "./pages/Documents/Documents";
 import LoanProfile from "./pages/Loans/LoanProfile";
+import SpecialLoans from "./pages/SpecialLoans/SpecialLoans";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import MainLayout from "./components/layout/MainLayout";
-import PublicApplication from "./pages/PublicApplication/PublicApplication";
-import Applications from "./pages/Applications/Applications";
-import ApplicationReview from "./pages/Applications/ApplicationReview";
+
+import CustomerInformationUpdate from "./pages/Public/CustomerInformationUpdate";
+
+
 import CustomerProfile from "./pages/Customers/CustomerProfile";
 import { Toaster } from "react-hot-toast";
-import SignAgreement from "./pages/Public/SignAgreement";
 import VerifyStatement from "./pages/Public/VerifyStatement";
-import VerifyAgreement from "./pages/Public/VerifyAgreement";
-import Bank from "./pages/Bank/Bank";
+import VerifySpecialLoanStatement from "./pages/Public/VerifySpecialLoanStatement";
 import TestEmail from "./pages/TestEmail";
-import PendingApplications from "./pages/Applications/PendingApplications";
+
+
+
 import MobileLanding from "./mobile/pages/MobileLanding";
-import MobileDashboard from "./mobile/pages/MobileDashboard";
+import MobilePreview from "./mobile/pages/MobilePreview";
 import MobileOperations from "./mobile/pages/MobileOperations";
+import MobileLogin from "./mobile/pages/MobileLogin";
+import MobileAdminRoute from "./routes/MobileAdminRoute";
+
 
 export default function App() {
   return (
     <>
       <Toaster position="top-right" />
+
       <BrowserRouter>
         <Routes>
           {/* PUBLIC */}
           <Route path="/" element={<Login />} />
           <Route path="/login" element={<Login />} />
-          <Route path="/apply" element={<PublicApplication />} />
-          <Route path="/mobile" element={<MobileLanding />} />
-          <Route path="/mobile/login" element={<Login />} />
+          <Route path="/update-information/:token" element={<CustomerInformationUpdate />} />
 
-          {/* MOBILE: same account/session as desktop; no device pairing */}
           <Route
-            path="/mobile/dashboard"
-            element={
-              <ProtectedRoute redirectTo="/mobile/login">
-                <MobileDashboard />
-              </ProtectedRoute>
-            }
+            path="/verify-statement/:token"
+            element={<VerifyStatement />}
           />
-          <Route
-            path="/mobile/preview"
-            element={<Navigate to="/mobile/dashboard" replace />}
-          />
-          <Route path="/sign-agreement/offline/:agreementId" element={<SignAgreement />} />
-          <Route path="/sign-agreement/:token" element={<SignAgreement />} />
-          <Route path="/verify-statement/:token" element={<VerifyStatement />} />
-          <Route path="/verify-agreement/:token" element={<VerifyAgreement />} />
+          <Route path="/verify-special-loan/:token" element={<VerifySpecialLoanStatement />} />
 
-          <Route path="/mobile/loans" element={<ProtectedRoute redirectTo="/mobile/login"><MobileOperations /></ProtectedRoute>} />
-          <Route path="/mobile/repayments" element={<ProtectedRoute redirectTo="/mobile/login"><MobileOperations /></ProtectedRoute>} />
-          <Route path="/mobile/special-loans" element={<ProtectedRoute redirectTo="/mobile/login"><MobileOperations /></ProtectedRoute>} />
+                      <Route 
+              path="/mobile" 
+              element={<MobileLanding />} 
+            />
+
+            <Route path="/mobile/login" element={<MobileLogin />} />
+            <Route path="/mobile/preview" element={<ProtectedRoute><MobileAdminRoute><MobilePreview /></MobileAdminRoute></ProtectedRoute>} />
+            <Route path="/mobile/loans" element={<ProtectedRoute><MobileAdminRoute><MobileOperations /></MobileAdminRoute></ProtectedRoute>} />
+            <Route path="/mobile/repayments" element={<ProtectedRoute><MobileAdminRoute><MobileOperations /></MobileAdminRoute></ProtectedRoute>} />
+            <Route path="/mobile/special-loans" element={<ProtectedRoute><MobileAdminRoute><MobileOperations /></MobileAdminRoute></ProtectedRoute>} />
+
 
           {/* DESKTOP PROTECTED SYSTEM */}
           <Route
@@ -70,22 +70,65 @@ export default function App() {
               </ProtectedRoute>
             }
           >
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/customers" element={<Customers />} />
-            <Route path="/customers/:id" element={<CustomerProfile />} />
-            <Route path="/loans" element={<Loans />} />
-            <Route path="/repayments" element={<Repayments />} />
-            <Route path="/statements" element={<Statements />} />
-            <Route path="/reports" element={<Reports />} />
-            <Route path="/settings" element={<Settings />} />
-            <Route path="/documents" element={<Documents />} />
-            <Route path="/applications" element={<Applications />} />
-            <Route path="/applications/:id" element={<ApplicationReview />} />
-            <Route path="/loans/:id" element={<LoanProfile />} />
-            <Route path="/bank" element={<Bank />} />
-            <Route path="/test-email" element={<TestEmail />} />
-            <Route path="/pending-applications" element={<PendingApplications />} />
+            <Route
+              path="/dashboard"
+              element={<Dashboard />}
+            />
+
+            <Route
+              path="/customers"
+              element={<Customers />}
+            />
+
+            <Route
+              path="/customers/:id"
+              element={<CustomerProfile />}
+            />
+
+            <Route
+              path="/loans"
+              element={<Loans />}
+            />
+
+            <Route path="/special-loans" element={<SpecialLoans />} />
+
+            <Route
+              path="/repayments"
+              element={<Repayments />}
+            />
+
+            <Route
+              path="/statements"
+              element={<Statements />}
+            />
+
+            <Route
+              path="/reports"
+              element={<Reports />}
+            />
+
+            <Route
+              path="/settings"
+              element={<Settings />}
+            />
+
+            <Route
+              path="/documents"
+              element={<Documents />}
+            />
+
+            <Route
+              path="/loans/:id"
+              element={<LoanProfile />}
+            />
+
+            <Route
+              path="/test-email"
+              element={<TestEmail />}
+            />
+
           </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
     </>

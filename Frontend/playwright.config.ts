@@ -30,7 +30,8 @@ export default defineConfig({
 
   use: {
     baseURL:
-      process.env.PLAYWRIGHT_BASE_URL,
+      process.env.PLAYWRIGHT_BASE_URL ||
+      "https://umhlomunye-finance2.umhlomunyeb.workers.dev",
 
     trace: "retain-on-failure",
 

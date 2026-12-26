@@ -1,48 +1,34 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
 
-import NotificationsNoneOutlinedIcon from "@mui/icons-material/NotificationsNoneOutlined";
+import {
+  getCurrentUser,
+  onAuthStateChange,
+} from "../../services/authService";
 
-import { supabase } from "../../lib/supabase";
+import {
+  getCurrentUserProfile,
+} from "../../services/userService";
+
+import {
+  getSystemSettings,
+} from "../../services/settingsService";
 
 export default function Header() {
-  const navigate = useNavigate();
-
   const [userName, setUserName] = useState("User");
-  const [companyName, setCompanyName] = useState("Company");
+  const [companyName, setCompanyName] = useState("");
   const [companyLogo, setCompanyLogo] = useState(null);
-  const [pendingApplications, setPendingApplications] =
-    useState(0);
 
   useEffect(() => {
     loadHeaderData();
-    loadPendingApplications();
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(() => {
+    } = onAuthStateChange(() => {
       loadHeaderData();
-      loadPendingApplications();
     });
 
-    const channel = supabase
-      .channel("header-pending-applications")
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "loan_applications",
-        },
-        () => {
-          loadPendingApplications();
-        }
-      )
-      .subscribe();
-
     return () => {
-      subscription.unsubscribe();
-      supabase.removeChannel(channel);
+      subscription?.unsubscribe?.();
     };
   }, []);
 
@@ -60,73 +46,24 @@ export default function Header() {
     }
   }
 
-  async function loadPendingApplications() {
-    try {
-      const { count, error } = await supabase
-        .from("loan_applications")
-        .select("id", {
-          count: "exact",
-          head: true,
-        })
-        .in("status", ["PENDING", "UNDER_REVIEW"]);
-
-      if (error) {
-        console.error(
-          "Unable to load pending applications:",
-          error
-        );
-        return;
-      }
-
-      setPendingApplications(count || 0);
-    } catch (error) {
-      console.error(
-        "Pending applications error:",
-        error
-      );
-    }
-  }
-
   async function loadUser() {
     try {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
+      const user =
+        await getCurrentUser();
 
       if (!user) {
         setUserName("User");
         return;
       }
 
-      const {
-        data: profile,
-        error,
-      } = await supabase
-        .from("users")
-        .select("username, full_name")
-        .eq("id", user.id)
-        .maybeSingle();
-
-      if (error) {
-        console.error(
-          "Unable to load header user:",
-          error
-        );
-
-        setUserName(
-          user.user_metadata?.full_name ||
-            user.user_metadata?.username ||
-            user.email ||
-            "User"
-        );
-
-        return;
-      }
+      const profile =
+        await getCurrentUserProfile();
 
       setUserName(
         profile?.full_name ||
           profile?.username ||
           user.user_metadata?.full_name ||
+          user.user_metadata?.username ||
           user.email ||
           "User"
       );
@@ -142,28 +79,11 @@ export default function Header() {
 
   async function loadCompanySettings() {
     try {
-      const {
-        data,
-        error,
-      } = await supabase
-        .from("system_settings")
-        .select(
-          "company_name, company_logo_url"
-        )
-        .limit(1)
-        .maybeSingle();
-
-      if (error) {
-        console.error(
-          "Unable to load company settings:",
-          error
-        );
-
-        return;
-      }
+      const data =
+        await getSystemSettings();
 
       setCompanyName(
-        data?.company_name || "Company"
+        data?.company_name || ""
       );
 
       setCompanyLogo(
@@ -175,10 +95,6 @@ export default function Header() {
         error
       );
     }
-  }
-
-  function handleNotifications() {
-    navigate("/applications");
   }
 
   return (
@@ -195,7 +111,10 @@ export default function Header() {
         gap: 20,
       }}
     >
-      {/* LEFT SIDE - LOGO + COMPANY NAME */}
+      {/* ==================================================
+          LEFT SIDE - LOGO + COMPANY NAME + PAGE TITLE
+      =================================================== */}
+
       <div
         style={{
           display: "flex",
@@ -204,10 +123,12 @@ export default function Header() {
           minWidth: 0,
         }}
       >
+        {/* Company Logo */}
+
         {companyLogo ? (
           <img
             src={companyLogo}
-            alt={`${companyName} logo`}
+            alt={`${companyName || "Company"} logo`}
             style={{
               height: 48,
               width: 48,
@@ -232,9 +153,11 @@ export default function Header() {
               flexShrink: 0,
             }}
           >
-            APP
+            LMS
           </div>
         )}
+
+        {/* Company Name */}
 
         <div
           style={{
@@ -256,78 +179,18 @@ export default function Header() {
         </div>
       </div>
 
-      {/* RIGHT SIDE - NOTIFICATIONS + USER */}
-      <div
+      {/* ==================================================
+          RIGHT SIDE - USER
+      =================================================== */}
+
+      <strong
         style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 20,
+          whiteSpace: "nowrap",
+          color: "#374151",
         }}
       >
-        <button
-          type="button"
-          onClick={handleNotifications}
-          aria-label={
-            pendingApplications > 0
-              ? `${pendingApplications} applications require attention`
-              : "Notifications"
-          }
-          style={{
-            position: "relative",
-            width: 42,
-            height: 42,
-            border: "none",
-            background: "transparent",
-            cursor: "pointer",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            borderRadius: 8,
-          }}
-        >
-          <NotificationsNoneOutlinedIcon
-            style={{
-              fontSize: 27,
-              color: "#374151",
-            }}
-          />
-
-          {pendingApplications > 0 && (
-            <span
-              style={{
-                position: "absolute",
-                top: 2,
-                right: 2,
-                minWidth: 20,
-                height: 20,
-                padding: "0 5px",
-                borderRadius: 10,
-                background: "#dc2626",
-                color: "white",
-                fontSize: 11,
-                fontWeight: 700,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                boxSizing: "border-box",
-              }}
-            >
-              {pendingApplications > 99
-                ? "99+"
-                : pendingApplications}
-            </span>
-          )}
-        </button>
-
-        <strong
-          style={{
-            whiteSpace: "nowrap",
-            color: "#374151",
-          }}
-        >
-          {userName}
-        </strong>
-      </div>
+        {userName}
+      </strong>
     </div>
   );
 }

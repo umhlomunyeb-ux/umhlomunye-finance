@@ -15,6 +15,10 @@ import {
   CardContent,
   Chip,
   CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   Divider,
   Grid,
   Paper,
@@ -26,17 +30,15 @@ import {
 
 import {
   ArrowBack,
-  Description,
   Download,
   FolderOpen,
   History,
   OpenInNew,
   PictureAsPdf,
-  Print,
   ReceiptLong,
 } from "@mui/icons-material";
 
-import { getLoan } from "../../services/loanService";
+import { getLoan } from "../../services/loanService.js";
 import { getLoanStatement } from "../../services/statementService";
 import { getLoanTransactions } from "../../services/transactionService";
 import { getSystemSettings } from "../../services/settingsService";
@@ -338,6 +340,8 @@ async function getLogoAccentColor(logoDataUrl) {
  * LOAN STATEMENT MASTER PDF HEADER
  * ============================================================
  *
+ * Layout:
+ *
  * LEFT:
  *   Company logo
  *   Company name + information/contact information
@@ -349,6 +353,9 @@ async function getLogoAccentColor(logoDataUrl) {
  * IMPORTANT:
  * The company name is part of the company information block.
  * It is NOT rendered as a separate document heading.
+ *
+ * The statement itself remains the master template.
+ * The accent colour is derived from the company logo.
  * ============================================================
  */
 async function drawLoanStatementPdfHeader(
@@ -357,6 +364,10 @@ async function drawLoanStatementPdfHeader(
 ) {
   const settings = await getSystemSettings();
 
+  /*
+   * These are the exact company settings fields used by
+   * settingsService.js.
+   */
   const logoUrl =
     settings?.company_logo_url || "";
 
@@ -386,7 +397,9 @@ async function drawLoanStatementPdfHeader(
     );
 
   /*
+   * ============================================================
    * COMPANY LOGO — TOP LEFT
+   * ============================================================
    */
   if (logoDataUrl) {
     try {
@@ -407,7 +420,14 @@ async function drawLoanStatementPdfHeader(
   }
 
   /*
+   * ============================================================
    * COMPANY INFORMATION — BESIDE LOGO
+   * ============================================================
+   *
+   * The company information begins beside the logo rather than
+   * underneath it.
+   *
+   * The available width intentionally stops before the QR code.
    */
   const companyInfoLines = [
     companyName,
@@ -461,7 +481,9 @@ async function drawLoanStatementPdfHeader(
   );
 
   /*
+   * ============================================================
    * QR CODE — TOP RIGHT
+   * ============================================================
    */
   const qrTarget =
     verificationUrl ||
@@ -517,6 +539,14 @@ async function drawLoanStatementPdfHeader(
     }
   }
 
+  /*
+   * ============================================================
+   * ACCENT DIVIDER
+   * ============================================================
+   *
+   * The header has a fixed minimum height so the logo, company
+   * information and QR code have enough breathing room.
+   */
   const dividerY = Math.max(
     51,
     textY + 3
@@ -548,7 +578,6 @@ export default function LoanProfile() {
 
   const [loan, setLoan] = useState(null);
   const [customer, setCustomer] = useState(null);
-  const [agreement, setAgreement] = useState(null);
   const [documents, setDocuments] = useState([]);
   const [transactions, setTransactions] = useState([]);
 
@@ -575,17 +604,6 @@ export default function LoanProfile() {
 
   const [tab, setTab] = useState(0);
 
-  /*
-   * The document currently selected under Loan Actions.
-   *
-   * statement
-   * agreement
-   * paid_up_letter
-   * settlement_letter
-   */
-  const [selectedLoanDocument, setSelectedLoanDocument] =
-    useState("");
-
   const currentLoanBalance = useMemo(() => {
     if (!loan) return 0;
 
@@ -600,33 +618,6 @@ export default function LoanProfile() {
   const isPaidUp = useMemo(
     () => currentLoanBalance <= 0,
     [currentLoanBalance]
-  );
-
-  const agreementStatus = useMemo(
-    () =>
-      String(
-        agreement?.status || ""
-      )
-        .trim()
-        .toLowerCase(),
-    [agreement]
-  );
-
-  const isAgreementPending = useMemo(
-    () =>
-      agreementStatus === "pending",
-    [agreementStatus]
-  );
-
-  const isAgreementSigned = useMemo(
-    () =>
-      agreementStatus === "signed",
-    [agreementStatus]
-  );
-
-  const hasAgreement = useMemo(
-    () => Boolean(agreement?.id),
-    [agreement]
   );
 
   const safeLoanNumber = useMemo(
@@ -687,35 +678,6 @@ export default function LoanProfile() {
           false
         );
       }
-    },
-    []
-  );
-
-  const loadAgreement = useCallback(
-    async (loanId) => {
-      if (!loanId) return null;
-
-      const {
-        data,
-        error: agreementError,
-      } = await supabase
-        .from("loan_agreements")
-        .select("*")
-        .eq("loan_id", loanId)
-        .maybeSingle();
-
-      if (agreementError) {
-        console.error(
-          "LOAD AGREEMENT ERROR:",
-          agreementError
-        );
-
-        throw agreementError;
-      }
-
-      setAgreement(data || null);
-
-      return data || null;
     },
     []
   );
@@ -800,6 +762,11 @@ export default function LoanProfile() {
           );
         }
 
+        /*
+         * =====================================================
+         * LOAD CUSTOMER INFORMATION
+         * =====================================================
+         */
         let customerData =
           loanData.customer ||
           loanData.customers ||
@@ -863,14 +830,6 @@ export default function LoanProfile() {
           await loadTransactions(id);
 
         try {
-          await loadAgreement(id);
-        } catch (agreementError) {
-          console.error(
-            agreementError
-          );
-        }
-
-        try {
           await loadDocuments(
             id,
             loanData.customer_id
@@ -922,7 +881,6 @@ export default function LoanProfile() {
     },
     [
       id,
-      loadAgreement,
       loadDocuments,
       loadTransactions,
     ]
@@ -1012,11 +970,25 @@ export default function LoanProfile() {
               document
             );
 
-          window.open(
+          const isMobileDevice =
+            /Android|iPhone|iPad|iPod|Mobile/i.test(
+              navigator.userAgent || ""
+            );
+
+          if (isMobileDevice) {
+            window.location.assign(url);
+            return;
+          }
+
+          const openedWindow = window.open(
             url,
             "_blank",
             "noopener,noreferrer"
           );
+
+          if (!openedWindow) {
+            window.location.assign(url);
+          }
         } catch (err) {
           console.error(
             "OPEN DOCUMENT ERROR:",
@@ -1034,76 +1006,23 @@ export default function LoanProfile() {
 
   /*
    * ============================================================
-   * PRINT PDF
-   * ============================================================
-   */
-  const printPdf =
-    useCallback(
-      async (pdf) => {
-        const blob =
-          pdf.output("blob");
-
-        const blobUrl =
-          URL.createObjectURL(
-            blob
-          );
-
-        const printWindow =
-          window.open(
-            blobUrl,
-            "_blank"
-          );
-
-        if (!printWindow) {
-          URL.revokeObjectURL(
-            blobUrl
-          );
-
-          throw new Error(
-            "The print window was blocked by the browser. Please allow pop-ups for this site."
-          );
-        }
-
-        const printDocument = () => {
-          try {
-            printWindow.focus();
-            printWindow.print();
-          } catch (error) {
-            console.warn(
-              "PDF PRINT ERROR:",
-              error
-            );
-          }
-        };
-
-        printWindow.onload =
-          printDocument;
-
-        /*
-         * Some browsers display PDFs through their built-in
-         * PDF viewer and do not fire the normal load event.
-         * Give the viewer a moment and then attempt printing.
-         */
-        setTimeout(
-          printDocument,
-          1200
-        );
-
-        setTimeout(
-          () => {
-            URL.revokeObjectURL(
-              blobUrl
-            );
-          },
-          10000
-        );
-      },
-      []
-    );
-
-  /*
-   * ============================================================
    * GENERATE LOAN STATEMENT PDF
+   * ============================================================
+   *
+   * The statement PDF uses the statement template as the master
+   * document format.
+   *
+   * Branding:
+   * - Company logo = top-left
+   * - Company information/contact information = beside logo
+   * - QR code = top-right
+   * - Accent colour = derived from company logo
+   *
+   * The company name is not rendered as a separate document
+   * heading.
+   *
+   * This generator is used for every loan, including previous
+   * loans, whenever their statement is generated.
    * ============================================================
    */
   const generateStatementPdf =
@@ -1124,6 +1043,9 @@ export default function LoanProfile() {
 
         const pdf = new jsPDF();
 
+        /*
+         * Statement verification URL.
+         */
         const verificationToken =
           loan.statement_verification_token ||
           loan.verification_token ||
@@ -1134,6 +1056,9 @@ export default function LoanProfile() {
             ? `${window.location.origin}/verify-statement/${verificationToken}`
             : null;
 
+        /*
+         * STATEMENT MASTER HEADER
+         */
         const {
           contentStartY,
           accent,
@@ -1143,6 +1068,9 @@ export default function LoanProfile() {
             verificationUrl
           );
 
+        /*
+         * Statement title.
+         */
         pdf.setFontSize(15);
 
         pdf.setFont(
@@ -1173,6 +1101,10 @@ export default function LoanProfile() {
           "normal"
         );
 
+        /*
+         * Keep the statement details directly below the
+         * dynamically sized company-information header.
+         */
         const detailsStartY =
           contentStartY + 8;
 
@@ -1455,301 +1387,376 @@ export default function LoanProfile() {
       ]
     );
 
-  /*
-   * ============================================================
-   * SAVE GENERATED DOCUMENT RECORD
-   * ============================================================
-   */
-  const saveGeneratedDocument =
+  const handlePrintStatement =
     useCallback(
-      async ({
-        pdf,
-        fileName,
-        path,
-        documentType,
-      }) => {
-        const blob =
-          pdf.output("blob");
+      async () => {
+        if (!loan) return;
 
-        const {
-          error: uploadError,
-        } =
-          await supabase.storage
-            .from("loan-documents")
-            .upload(
-              path,
-              blob,
-              {
-                contentType:
-                  "application/pdf",
-                upsert: false,
-              }
-            );
-
-        if (uploadError) {
-          throw uploadError;
-        }
-
-        const {
-          data: userData,
-        } =
-          await supabase.auth.getUser();
-
-        const {
-          error: documentError,
-        } =
-          await supabase
-            .from("documents")
-            .insert({
-              customer_id:
-                loan?.customer_id ||
-                null,
-
-              loan_id:
-                loan?.id ||
-                null,
-
-              agreement_id:
-                agreement?.id ||
-                null,
-
-              document_type:
-                documentType,
-
-              document_category:
-                "LOAN",
-
-              document_name:
-                fileName,
-
-              document_path:
-                path,
-
-              created_by:
-                userData?.user?.id ||
-                null,
-
-              mime_type:
-                "application/pdf",
-
-              file_size_bytes:
-                blob.size,
-
-              source_type:
-                "SYSTEM_GENERATED",
-
-              retention_policy:
-                "LOAN_DOCUMENT",
-
-              retention_status:
-                "ACTIVE",
-
-              verification_status:
-                "VERIFIED",
-
-              is_archived:
-                false,
-
-              version_number:
-                1,
-            });
-
-        if (documentError) {
-          throw documentError;
-        }
-
-        await loadDocuments(
-          id,
-          loan?.customer_id
+        setGeneratingStatement(
+          true
         );
 
-        return blob;
+        try {
+          const freshTransactions =
+            await loadTransactions(id);
+
+          const chronologicalTransactions =
+            sortTransactionsChronologically(
+              freshTransactions
+            );
+
+          setStatement(
+            (current) => ({
+              ...current,
+              transactions:
+                chronologicalTransactions,
+            })
+          );
+
+          const pdf =
+            await generateStatementPdf(
+              chronologicalTransactions
+            );
+
+          const timestamp =
+            new Date()
+              .toISOString()
+              .replace(
+                /[:.]/g,
+                "-"
+              );
+
+          const fileName =
+            `${safeLoanNumber}-statement-${timestamp}.pdf`;
+
+          const blob =
+            pdf.output("blob");
+
+          const path =
+            `statements/${loan.customer_id}/${loan.id}/${fileName}`;
+
+          const {
+            error: uploadError,
+          } =
+            await supabase.storage
+              .from("loan-documents")
+              .upload(
+                path,
+                blob,
+                {
+                  contentType:
+                    "application/pdf",
+                  upsert: false,
+                }
+              );
+
+          if (uploadError) {
+            console.error(
+              "STATEMENT UPLOAD ERROR:",
+              uploadError
+            );
+          } else {
+            const {
+              data: userData,
+            } =
+              await supabase.auth.getUser();
+
+            const {
+              error: documentError,
+            } =
+              await supabase
+                .from("documents")
+                .insert({
+                  customer_id:
+                    loan.customer_id,
+
+                  loan_id:
+                    loan.id,
+
+                  document_type:
+                    "Loan Statement",
+
+                  document_name:
+                    fileName,
+
+                  path,
+
+                  created_by:
+                    userData?.user?.id ||
+                    null,
+                });
+
+            if (documentError) {
+              console.error(
+                "STATEMENT DOCUMENT RECORD ERROR:",
+                documentError
+              );
+            } else {
+              await loadDocuments(
+                id,
+                loan.customer_id
+              );
+            }
+          }
+
+          pdf.save(fileName);
+        } catch (err) {
+          console.error(
+            "GENERATE STATEMENT ERROR:",
+            err
+          );
+
+          window.alert(
+            err?.message ||
+              "Unable to generate statement."
+          );
+        } finally {
+          setGeneratingStatement(
+            false
+          );
+        }
       },
       [
-        agreement,
+        generateStatementPdf,
         id,
         loadDocuments,
+        loadTransactions,
+        loan,
+        safeLoanNumber,
+      ]
+    );
+
+  const handleOpenStatement =
+    useCallback(
+      async () => {
+        if (!loan) return;
+
+        setGeneratingStatement(
+          true
+        );
+
+        try {
+          const freshTransactions =
+            await loadTransactions(id);
+
+          const chronologicalTransactions =
+            sortTransactionsChronologically(
+              freshTransactions
+            );
+
+          setStatement(
+            (current) => ({
+              ...current,
+              transactions:
+                chronologicalTransactions,
+            })
+          );
+
+          const pdf =
+            await generateStatementPdf(
+              chronologicalTransactions
+            );
+
+          const blobUrl =
+            pdf.output("bloburl");
+
+          window.open(
+            blobUrl,
+            "_blank",
+            "noopener,noreferrer"
+          );
+        } catch (err) {
+          console.error(
+            "OPEN STATEMENT ERROR:",
+            err
+          );
+
+          window.alert(
+            err?.message ||
+              "Unable to open statement."
+          );
+        } finally {
+          setGeneratingStatement(
+            false
+          );
+        }
+      },
+      [
+        generateStatementPdf,
+        id,
+        loadTransactions,
         loan,
       ]
     );
 
-  /*
-   * ============================================================
-   * FIND EXISTING DOCUMENT
-   * ============================================================
-   */
-  const findLoanDocument =
-    useCallback(
-      (documentKey) => {
-        if (!documents?.length) {
-          return null;
-        }
-
-        const matchingDocuments =
-          documents.filter(
-            (document) => {
-              const type =
-                String(
-                  document?.document_type ||
-                    ""
-                ).toLowerCase();
-
-              const path =
-                String(
-                  document?.document_path ||
-                    document?.path ||
-                    ""
-                ).toLowerCase();
-
-              if (
-                documentKey ===
-                "agreement"
-              ) {
-                return (
-                  document.agreement_id ===
-                    agreement?.id &&
-                  type.includes(
-                    "agreement"
-                  )
-                );
-              }
-
-              if (
-                documentKey ===
-                "paid_up_letter"
-              ) {
-                return (
-                  type.includes(
-                    "paid-up"
-                  ) ||
-                  type.includes(
-                    "paid up"
-                  ) ||
-                  path.includes(
-                    "paid-up-letters/"
-                  )
-                );
-              }
-
-              if (
-                documentKey ===
-                "settlement_letter"
-              ) {
-                return (
-                  type.includes(
-                    "settlement"
-                  ) ||
-                  path.includes(
-                    "settlements/"
-                  )
-                );
-              }
-
-              if (
-                documentKey ===
-                "statement"
-              ) {
-                return (
-                  type.includes(
-                    "statement"
-                  ) ||
-                  path.includes(
-                    "statements/"
-                  )
-                );
-              }
-
-              return false;
-            }
-          );
-
-        return (
-          matchingDocuments[0] ||
-          null
-        );
-      },
-      [
-        agreement,
-        documents,
-      ]
-    );
-
-  /*
-   * ============================================================
-   * STATEMENT GENERATION
-   * ============================================================
-   */
-  const handleGenerateStatement =
+  const handlePaidUpLetter =
     useCallback(
       async () => {
-        if (!loan) {
-          throw new Error(
-            "Loan information is not available."
-          );
-        }
+        if (!loan || !isPaidUp) return;
 
-        const freshTransactions =
-          await loadTransactions(id);
-
-        const chronologicalTransactions =
-          sortTransactionsChronologically(
-            freshTransactions
-          );
-
-        setStatement(
-          (current) => ({
-            ...current,
-            transactions:
-              chronologicalTransactions,
-          })
+        setGeneratingPaidUpLetter(
+          true
         );
 
-        const pdf =
-          await generateStatementPdf(
-            chronologicalTransactions
-          );
+        try {
+          const pdf = new jsPDF();
 
-        const timestamp =
-          new Date()
-            .toISOString()
-            .replace(
-              /[:.]/g,
-              "-"
+          const pageWidth =
+            pdf.internal.pageSize.getWidth();
+
+          /*
+           * =====================================================
+           * MASTER PAID-UP DOCUMENT HEADER
+           *
+           * Logo + company/contact information = top-left
+           * QR code = top-right
+           *
+           * No standalone company name is rendered.
+           * =====================================================
+           */
+          const verificationUrl =
+            loan.statement_verification_token
+              ? `${window.location.origin}/verify-statement/${loan.statement_verification_token}`
+              : null;
+
+          /*
+           * IMPORTANT:
+           * Paid-up letter remains on the existing master branding
+           * service exactly as before.
+           */
+          const {
+            contentStartY,
+          } =
+            await import(
+              "../../services/pdfBrandingService"
+            ).then(
+              (module) =>
+                module.drawPdfCompanyHeader(
+                  pdf,
+                  verificationUrl
+                )
             );
 
-        const fileName =
-          `${safeLoanNumber}-statement-${timestamp}.pdf`;
+          pdf.setFontSize(17);
 
-        const blob =
-          pdf.output("blob");
+          pdf.setFont(
+            "helvetica",
+            "bold"
+          );
 
-        const path =
-          `statements/${loan.customer_id}/${loan.id}/${fileName}`;
+          pdf.text(
+            "PAID-UP LETTER",
+            14,
+            contentStartY
+          );
 
-        /*
-         * Keep the existing statement storage behaviour.
-         */
-        const {
-          error: uploadError,
-        } =
-          await supabase.storage
-            .from("loan-documents")
-            .upload(
-              path,
-              blob,
-              {
-                contentType:
-                  "application/pdf",
-                upsert: false,
-              }
+          pdf.setFontSize(11);
+
+          pdf.setFont(
+            "helvetica",
+            "normal"
+          );
+
+          const customerName =
+            loan.customer
+              ?.full_name ||
+            customer?.full_name ||
+            customer?.name ||
+            "Customer";
+
+          pdf.text(
+            `Date: ${formatDate(
+              new Date()
+            )}`,
+            14,
+            76
+          );
+
+          pdf.text(
+            `Loan Number: ${safeLoanNumber}`,
+            14,
+            84
+          );
+
+          pdf.text(
+            `Customer: ${customerName}`,
+            14,
+            92
+          );
+
+          const body =
+            "This letter confirms that the above-mentioned loan account has been paid in full and that the current outstanding balance recorded on the account is R0.00.";
+
+          const wrappedBody =
+            pdf.splitTextToSize(
+              body,
+              pageWidth - 28
             );
 
-        if (uploadError) {
-          console.error(
-            "STATEMENT UPLOAD ERROR:",
-            uploadError
+          pdf.text(
+            wrappedBody,
+            14,
+            108
           );
-        } else {
+
+          const nextY =
+            108 +
+            wrappedBody.length * 7 +
+            15;
+
+          pdf.text(
+            "The loan account is therefore recorded as paid up as at the date of this letter.",
+            14,
+            nextY
+          );
+
+          pdf.setFont(
+            "helvetica",
+            "normal"
+          );
+
+          pdf.text(
+            "Authorised Representative",
+            14,
+            nextY + 37
+          );
+
+          const timestamp =
+            new Date()
+              .toISOString()
+              .replace(
+                /[:.]/g,
+                "-"
+              );
+
+          const fileName =
+            `${safeLoanNumber}-paid-up-letter-${timestamp}.pdf`;
+
+          const blob =
+            pdf.output("blob");
+
+          const path =
+            `paid-up-letters/${loan.customer_id}/${loan.id}/${fileName}`;
+
+          const {
+            error: uploadError,
+          } =
+            await supabase.storage
+              .from("loan-documents")
+              .upload(
+                path,
+                blob,
+                {
+                  contentType:
+                    "application/pdf",
+                  upsert: false,
+                }
+              );
+
+          if (uploadError) {
+            throw uploadError;
+          }
+
           const {
             data: userData,
           } =
@@ -1767,958 +1774,275 @@ export default function LoanProfile() {
                 loan_id:
                   loan.id,
 
-                agreement_id:
-                  agreement?.id ||
-                  null,
-
                 document_type:
-                  "Loan Statement",
+                  "Paid-Up Letter",
+
+                document_category:
+                  "LOAN",
 
                 document_name:
                   fileName,
 
-                path,
+                document_path:
+                  path,
 
                 created_by:
                   userData?.user?.id ||
                   null,
+
+                mime_type:
+                  "application/pdf",
+
+                file_size_bytes:
+                  blob.size,
+
+                source_type:
+                  "SYSTEM_GENERATED",
+
+                retention_policy:
+                  "LOAN_DOCUMENT",
+
+                retention_status:
+                  "ACTIVE",
+
+                verification_status:
+                  "VERIFIED",
+
+                is_archived:
+                  false,
+
+                version_number:
+                  1,
               });
 
           if (documentError) {
-            console.error(
-              "STATEMENT DOCUMENT RECORD ERROR:",
-              documentError
-            );
-          } else {
-            await loadDocuments(
-              id,
-              loan.customer_id
-            );
+            throw documentError;
           }
-        }
 
-        return {
-          pdf,
-          fileName,
-        };
-      },
-      [
-        agreement,
-        generateStatementPdf,
-        id,
-        loadDocuments,
-        loadTransactions,
-        loan,
-        safeLoanNumber,
-      ]
-    );
-
-  /*
-   * ============================================================
-   * PAID-UP LETTER PDF
-   * ============================================================
-   */
-  const generatePaidUpLetterPdf =
-  useCallback(
-    async () => {
-      if (!loan || !isPaidUp) {
-        throw new Error(
-          "The Paid-Up Letter is only available when the loan balance is R0.00."
-        );
-      }
-
-      const pdf = new jsPDF();
-
-      const pageWidth =
-        pdf.internal.pageSize.getWidth();
-
-      const verificationToken =
-        loan.statement_verification_token ||
-        loan.verification_token ||
-        null;
-
-      const verificationUrl =
-        verificationToken
-          ? `${window.location.origin}/verify-statement/${verificationToken}`
-          : null;
-
-      const {
-        contentStartY,
-        accent,
-      } =
-        await import(
-          "../../services/pdfBrandingService"
-        ).then(
-          (module) =>
-            module.drawPdfCompanyHeader(
-              pdf,
-              verificationUrl
-            )
-        );
-
-      /*
-       * DOCUMENT TITLE
-       * Same styling as the Statement master template.
-       */
-      pdf.setFontSize(15);
-
-      pdf.setFont(
-        "helvetica",
-        "bold"
-      );
-
-      pdf.setTextColor(
-        ...accent
-      );
-
-      pdf.text(
-        "PAID-UP LETTER",
-        14,
-        contentStartY
-      );
-
-      pdf.setTextColor(
-        0,
-        0,
-        0
-      );
-
-      /*
-       * LOAN / CUSTOMER DETAILS
-       */
-      const detailsStartY =
-        contentStartY + 10;
-
-      pdf.setFontSize(10);
-
-      pdf.setFont(
-        "helvetica",
-        "normal"
-      );
-
-      const customerName =
-        loan.customer
-          ?.full_name ||
-        customer?.full_name ||
-        customer?.name ||
-        "Customer";
-
-      pdf.text(
-        `Date: ${formatDate(
-          new Date()
-        )}`,
-        14,
-        detailsStartY
-      );
-
-      pdf.text(
-        `Loan Number: ${safeLoanNumber}`,
-        14,
-        detailsStartY + 6
-      );
-
-      pdf.text(
-        `Customer: ${customerName}`,
-        14,
-        detailsStartY + 12
-      );
-
-      pdf.text(
-        "Status: PAID UP",
-        14,
-        detailsStartY + 18
-      );
-
-      pdf.text(
-        "Current Balance: R0.00",
-        14,
-        detailsStartY + 24
-      );
-
-      /*
-       * LETTER BODY
-       */
-      const bodyStartY =
-        detailsStartY + 38;
-
-      pdf.setFontSize(10);
-
-      pdf.setFont(
-        "helvetica",
-        "normal"
-      );
-
-      const paragraphs = [
-        "This letter confirms that the above-mentioned loan account has been paid in full and that the current outstanding balance recorded on the account is R0.00.",
-
-        "The loan account is therefore recorded as paid up as at the date of this letter.",
-      ];
-
-      let currentY = bodyStartY;
-
-      paragraphs.forEach(
-        (paragraph, index) => {
-          const wrapped =
-            pdf.splitTextToSize(
-              paragraph,
-              pageWidth - 28
-            );
-
-          pdf.text(
-            wrapped,
-            14,
-            currentY
+          await loadDocuments(
+            id,
+            loan.customer_id
           );
 
-          currentY +=
-            wrapped.length * 5 +
-            (index === 0 ? 12 : 0);
-        }
-      );
-
-      /*
-       * AUTHORISED REPRESENTATIVE
-       */
-      currentY += 25;
-
-      pdf.setFontSize(9);
-
-      pdf.setFont(
-        "helvetica",
-        "normal"
-      );
-
-      pdf.text(
-        "Authorised Representative",
-        14,
-        currentY
-      );
-
-      /*
-       * FOOTER
-       * Keep the document clean and consistent
-       * with the Statement master style.
-       */
-      pdf.setFontSize(8);
-
-      pdf.setTextColor(
-        0,
-        0,
-        0
-      );
-
-      pdf.text(
-        `Generated: ${formatDate(
-          new Date()
-        )}`,
-        14,
-        pdf.internal.pageSize.getHeight() - 14
-      );
-
-      return pdf;
-    },
-    [
-      customer,
-      isPaidUp,
-      loan,
-      safeLoanNumber,
-    ]
-  );
-
-  /*
-   * ============================================================
-   * SETTLEMENT LETTER PDF
-   * ============================================================
-   */
- const generateSettlementLetterPdf =
-  useCallback(
-    async () => {
-      if (!loan) {
-        throw new Error(
-          "Loan information is not available."
-        );
-      }
-
-      const pdf = new jsPDF();
-
-      const pageWidth =
-        pdf.internal.pageSize.getWidth();
-
-      const verificationToken =
-        loan.statement_verification_token ||
-        loan.verification_token ||
-        null;
-
-      const verificationUrl =
-        verificationToken
-          ? `${window.location.origin}/verify-statement/${verificationToken}`
-          : null;
-
-      const {
-        contentStartY,
-        accent,
-      } =
-        await import(
-          "../../services/pdfBrandingService"
-        ).then(
-          (module) =>
-            module.drawPdfCompanyHeader(
-              pdf,
-              verificationUrl
-            )
-        );
-
-      /*
-       * DOCUMENT TITLE
-       * Same styling as the Statement master template.
-       */
-      pdf.setFontSize(15);
-
-      pdf.setFont(
-        "helvetica",
-        "bold"
-      );
-
-      pdf.setTextColor(
-        ...accent
-      );
-
-      pdf.text(
-        "SETTLEMENT LETTER",
-        14,
-        contentStartY
-      );
-
-      pdf.setTextColor(
-        0,
-        0,
-        0
-      );
-
-      /*
-       * LOAN / CUSTOMER DETAILS
-       */
-      const detailsStartY =
-        contentStartY + 10;
-
-      pdf.setFontSize(10);
-
-      pdf.setFont(
-        "helvetica",
-        "normal"
-      );
-
-      const customerName =
-        loan.customer
-          ?.full_name ||
-        customer?.full_name ||
-        customer?.name ||
-        "Customer";
-
-      pdf.text(
-        `Date: ${formatDate(
-          new Date()
-        )}`,
-        14,
-        detailsStartY
-      );
-
-      pdf.text(
-        `Loan Number: ${safeLoanNumber}`,
-        14,
-        detailsStartY + 6
-      );
-
-      pdf.text(
-        `Customer: ${customerName}`,
-        14,
-        detailsStartY + 12
-      );
-
-      pdf.text(
-        `Original Principal Amount: ${formatCurrency(
-          loan.principal_amount
-        )}`,
-        14,
-        detailsStartY + 18
-      );
-
-      pdf.text(
-        `Current Outstanding Balance: ${formatCurrency(
-          currentLoanBalance
-        )}`,
-        14,
-        detailsStartY + 24
-      );
-
-      /*
-       * LETTER BODY
-       */
-      const bodyStartY =
-        detailsStartY + 38;
-
-      const body =
-        "This letter confirms the current settlement amount recorded on the above-mentioned loan account as at the date of this letter. The settlement amount is subject to any transactions, interest, fees or other applicable charges recorded on the account after the date of this letter.";
-
-      const wrappedBody =
-        pdf.splitTextToSize(
-          body,
-          pageWidth - 28
-        );
-
-      pdf.setFontSize(10);
-
-      pdf.setFont(
-        "helvetica",
-        "normal"
-      );
-
-      pdf.text(
-        wrappedBody,
-        14,
-        bodyStartY
-      );
-
-      /*
-       * SETTLEMENT AMOUNT
-       */
-      const settlementY =
-        bodyStartY +
-        wrappedBody.length * 5 +
-        16;
-
-      pdf.setFontSize(12);
-
-      pdf.setFont(
-        "helvetica",
-        "bold"
-      );
-
-      pdf.setTextColor(
-        ...accent
-      );
-
-      pdf.text(
-        "Settlement Amount",
-        14,
-        settlementY
-      );
-
-      pdf.setTextColor(
-        0,
-        0,
-        0
-      );
-
-      pdf.setFontSize(14);
-
-      pdf.setFont(
-        "helvetica",
-        "bold"
-      );
-
-      pdf.text(
-        formatCurrency(
-          currentLoanBalance
-        ),
-        14,
-        settlementY + 9
-      );
-
-      /*
-       * AUTHORISED REPRESENTATIVE
-       */
-      pdf.setFontSize(9);
-
-      pdf.setFont(
-        "helvetica",
-        "normal"
-      );
-
-      pdf.text(
-        "Authorised Representative",
-        14,
-        settlementY + 42
-      );
-
-      /*
-       * FOOTER
-       * Consistent with the Statement master style.
-       */
-      pdf.setFontSize(8);
-
-      pdf.setTextColor(
-        0,
-        0,
-        0
-      );
-
-      pdf.text(
-        `Generated: ${formatDate(
-          new Date()
-        )}`,
-        14,
-        pdf.internal.pageSize.getHeight() - 14
-      );
-
-      return pdf;
-    },
-    [
-      customer,
-      currentLoanBalance,
-      loan,
-      safeLoanNumber,
-    ]
-  );
-
-  /*
-   * ============================================================
-   * DOCUMENT ACTION HANDLER
-   * ============================================================
-   */
-  const handleLoanDocumentAction =
-    useCallback(
-      async (
-        documentKey,
-        action
-      ) => {
-        if (!loan) return;
-
-        try {
-          /*
-           * =====================================================
-           * STATEMENT
-           * =====================================================
-           */
-          if (
-            documentKey ===
-            "statement"
-          ) {
-            setGeneratingStatement(
-              true
-            );
-
-            const {
-              pdf,
-              fileName,
-            } =
-              await handleGenerateStatement();
-
-            if (
-              action ===
-              "view"
-            ) {
-              const blobUrl =
-                pdf.output(
-                  "bloburl"
-                );
-
-              window.open(
-                blobUrl,
-                "_blank",
-                "noopener,noreferrer"
-              );
-
-              return;
-            }
-
-            if (
-              action ===
-              "print"
-            ) {
-              await printPdf(
-                pdf
-              );
-
-              return;
-            }
-
-            if (
-              action ===
-              "download"
-            ) {
-              pdf.save(
-                fileName
-              );
-
-              return;
-            }
-          }
-
-          /*
-           * =====================================================
-           * AGREEMENT
-           * =====================================================
-           */
-          if (
-            documentKey ===
-            "agreement"
-          ) {
-            const agreementDocument =
-              findLoanDocument(
-                "agreement"
-              );
-
-            if (
-              !agreementDocument
-            ) {
-              window.alert(
-                isAgreementPending
-                  ? "The agreement has not been signed yet."
-                  : "Agreement document is not available yet."
-              );
-
-              return;
-            }
-
-            if (
-              action ===
-              "view"
-            ) {
-              await handleOpenDocument(
-                agreementDocument
-              );
-
-              return;
-            }
-
-            if (
-              action ===
-              "download"
-            ) {
-              await handleDownloadDocument(
-                agreementDocument
-              );
-
-              return;
-            }
-
-            if (
-              action ===
-              "print"
-            ) {
-              const url =
-                await getDocumentUrl(
-                  agreementDocument
-                );
-
-              const response =
-                await fetch(url);
-
-              if (!response.ok) {
-                throw new Error(
-                  "Unable to load agreement for printing."
-                );
-              }
-
-              const blob =
-                await response.blob();
-
-              const pdf =
-                await new Promise(
-                  (
-                    resolve,
-                    reject
-                  ) => {
-                    const reader =
-                      new FileReader();
-
-                    reader.onload =
-                      () => {
-                        try {
-                          resolve(
-                            reader.result
-                          );
-                        } catch (error) {
-                          reject(
-                            error
-                          );
-                        }
-                      };
-
-                    reader.onerror =
-                      reject;
-
-                    reader.readAsArrayBuffer(
-                      blob
-                    );
-                  }
-                );
-
-              const blobUrl =
-                URL.createObjectURL(
-                  new Blob(
-                    [pdf],
-                    {
-                      type: "application/pdf",
-                    }
-                  )
-                );
-
-              const printWindow =
-                window.open(
-                  blobUrl,
-                  "_blank"
-                );
-
-              if (!printWindow) {
-                URL.revokeObjectURL(
-                  blobUrl
-                );
-
-                throw new Error(
-                  "The print window was blocked by the browser. Please allow pop-ups for this site."
-                );
-              }
-
-              const printAgreement =
-                () => {
-                  try {
-                    printWindow.focus();
-                    printWindow.print();
-                  } catch (
-                    printError
-                  ) {
-                    console.warn(
-                      "AGREEMENT PRINT ERROR:",
-                      printError
-                    );
-                  }
-                };
-
-              printWindow.onload =
-                printAgreement;
-
-              setTimeout(
-                printAgreement,
-                1200
-              );
-
-              setTimeout(
-                () => {
-                  URL.revokeObjectURL(
-                    blobUrl
-                  );
-                },
-                10000
-              );
-
-              return;
-            }
-          }
-
-          /*
-           * =====================================================
-           * PAID-UP LETTER
-           * =====================================================
-           */
-          if (
-            documentKey ===
-            "paid_up_letter"
-          ) {
-            if (!isPaidUp) {
-              window.alert(
-                "The Paid-Up Letter is only available when the loan balance is R0.00."
-              );
-
-              return;
-            }
-
-            setGeneratingPaidUpLetter(
-              true
-            );
-
-            const pdf =
-              await generatePaidUpLetterPdf();
-
-            const timestamp =
-              new Date()
-                .toISOString()
-                .replace(
-                  /[:.]/g,
-                  "-"
-                );
-
-            const fileName =
-              `${safeLoanNumber}-paid-up-letter-${timestamp}.pdf`;
-
-            const path =
-              `paid-up-letters/${loan.customer_id}/${loan.id}/${fileName}`;
-
-            /*
-             * Generate and store the letter when the user requests
-             * any of the document actions.
-             */
-            const existingDocument =
-              findLoanDocument(
-                "paid_up_letter"
-              );
-
-            /*
-             * View / Print / Download uses the newly generated
-             * document so the current zero balance is reflected.
-             */
-            if (
-              action ===
-              "view"
-            ) {
-              const blobUrl =
-                pdf.output(
-                  "bloburl"
-                );
-
-              window.open(
-                blobUrl,
-                "_blank",
-                "noopener,noreferrer"
-              );
-            } else if (
-              action ===
-              "print"
-            ) {
-              await printPdf(
-                pdf
-              );
-            } else if (
-              action ===
-              "download"
-            ) {
-              pdf.save(
-                fileName
-              );
-            }
-
-            /*
-             * Store the generated letter unless an identical
-             * generated document is already being used.
-             *
-             * A new generation is intentionally stored so the
-             * document represents the current loan state.
-             */
-            await saveGeneratedDocument({
-              pdf,
-              fileName,
-              path,
-              documentType:
-                "Paid-Up Letter",
-            });
-
-            void existingDocument;
-          }
-
-          /*
-           * =====================================================
-           * SETTLEMENT LETTER
-           * =====================================================
-           */
-          if (
-            documentKey ===
-            "settlement_letter"
-          ) {
-            setGeneratingSettlementLetter(
-              true
-            );
-
-            const pdf =
-              await generateSettlementLetterPdf();
-
-            const timestamp =
-              new Date()
-                .toISOString()
-                .replace(
-                  /[:.]/g,
-                  "-"
-                );
-
-            const fileName =
-              `${safeLoanNumber}-settlement-letter-${timestamp}.pdf`;
-
-            const path =
-              `settlements/${loan.customer_id}/${loan.id}/${fileName}`;
-
-            if (
-              action ===
-              "view"
-            ) {
-              const blobUrl =
-                pdf.output(
-                  "bloburl"
-                );
-
-              window.open(
-                blobUrl,
-                "_blank",
-                "noopener,noreferrer"
-              );
-            } else if (
-              action ===
-              "print"
-            ) {
-              await printPdf(
-                pdf
-              );
-            } else if (
-              action ===
-              "download"
-            ) {
-              pdf.save(
-                fileName
-              );
-            }
-
-            await saveGeneratedDocument({
-              pdf,
-              fileName,
-              path,
-              documentType:
-                "Settlement Letter",
-            });
-          }
+          pdf.save(fileName);
         } catch (err) {
           console.error(
-            "LOAN DOCUMENT ACTION ERROR:",
+            "PAID-UP LETTER ERROR:",
             err
           );
 
           window.alert(
             err?.message ||
-              "Unable to process the document."
+              "Unable to generate paid-up letter."
           );
         } finally {
-          setGeneratingStatement(
-            false
-          );
-
           setGeneratingPaidUpLetter(
-            false
-          );
-
-          setGeneratingSettlementLetter(
             false
           );
         }
       },
       [
-        findLoanDocument,
-        generatePaidUpLetterPdf,
-        generateSettlementLetterPdf,
-        handleGenerateStatement,
-        handleOpenDocument,
-        getDocumentUrl,
-        isAgreementPending,
+        customer,
+        id,
         isPaidUp,
+        loadDocuments,
         loan,
-        printPdf,
-        saveGeneratedDocument,
         safeLoanNumber,
       ]
     );
 
-  /*
-   * ============================================================
-   * DOWNLOAD DOCUMENT
-   * ============================================================
-   */
+  const handleSettlementLetter =
+    useCallback(
+      async () => {
+        if (!loan) return;
+
+        setGeneratingSettlementLetter(true);
+
+        try {
+          const pdf = new jsPDF();
+
+          const pageWidth =
+            pdf.internal.pageSize.getWidth();
+
+          const verificationUrl =
+            loan.statement_verification_token
+              ? `${window.location.origin}/verify-statement/${loan.statement_verification_token}`
+              : null;
+
+          const { contentStartY } =
+            await import(
+              "../../services/pdfBrandingService"
+            ).then(
+              (module) =>
+                module.drawPdfCompanyHeader(
+                  pdf,
+                  verificationUrl
+                )
+            );
+
+          pdf.setFontSize(17);
+          pdf.setFont("helvetica", "bold");
+          pdf.text(
+            "SETTLEMENT LETTER",
+            14,
+            contentStartY
+          );
+
+          pdf.setFontSize(11);
+          pdf.setFont("helvetica", "normal");
+
+          const customerName =
+            loan.customer?.full_name ||
+            customer?.full_name ||
+            customer?.name ||
+            "Customer";
+
+          const settlementAmount =
+            Math.max(0, currentLoanBalance);
+
+          pdf.text(
+            formatDate(new Date()),
+            14,
+            76
+          );
+
+          pdf.text(
+            safeLoanNumber,
+            14,
+            84
+          );
+
+          pdf.text(
+            customerName,
+            14,
+            92
+          );
+
+          pdf.setFont("helvetica", "bold");
+          pdf.text(
+            formatCurrency(settlementAmount),
+            14,
+            104
+          );
+
+          pdf.setFont("helvetica", "normal");
+
+          const body = `This letter confirms that the current outstanding balance on the above-mentioned loan account is ${formatCurrency(
+            settlementAmount
+          )}. This amount represents the current balance required to settle the loan account in full as at the date of this letter.`;
+
+          const wrappedBody =
+            pdf.splitTextToSize(
+              body,
+              pageWidth - 28
+            );
+
+          pdf.text(
+            wrappedBody,
+            14,
+            118
+          );
+
+          const nextY =
+            118 +
+            wrappedBody.length * 7 +
+            15;
+
+          pdf.text(
+            "The settlement amount is subject to any transactions or charges recorded after the date of this letter.",
+            14,
+            nextY
+          );
+
+          pdf.text(
+            "Authorised Representative",
+            14,
+            nextY + 37
+          );
+
+          const timestamp =
+            new Date()
+              .toISOString()
+              .replace(/[:.]/g, "-");
+
+          const fileName =
+            `${safeLoanNumber}-settlement-letter-${timestamp}.pdf`;
+
+          const blob = pdf.output("blob");
+
+          const path =
+            `settlements/${loan.customer_id}/${loan.id}/${fileName}`;
+
+          const { error: uploadError } =
+            await supabase.storage
+              .from("loan-documents")
+              .upload(path, blob, {
+                contentType: "application/pdf",
+                upsert: false,
+              });
+
+          if (uploadError) {
+            throw uploadError;
+          }
+
+          const { data: userData } =
+            await supabase.auth.getUser();
+
+          const { error: documentError } =
+            await supabase
+              .from("documents")
+              .insert({
+                customer_id: loan.customer_id,
+                loan_id: loan.id,
+                document_type: "Settlement Letter",
+                document_category: "LOAN",
+                document_name: fileName,
+                document_path: path,
+                created_by: userData?.user?.id || null,
+                mime_type: "application/pdf",
+                file_size_bytes: blob.size,
+                source_type: "SYSTEM_GENERATED",
+                retention_policy: "LOAN_DOCUMENT",
+                retention_status: "ACTIVE",
+                verification_status: "VERIFIED",
+                is_archived: false,
+                version_number: 1,
+              });
+
+          if (documentError) {
+            throw documentError;
+          }
+
+          await loadDocuments(
+            id,
+            loan.customer_id
+          );
+
+          pdf.save(fileName);
+        } catch (err) {
+          console.error(
+            "SETTLEMENT LETTER ERROR:",
+            err
+          );
+
+          window.alert(
+            err?.message ||
+              "Unable to generate settlement letter."
+          );
+        } finally {
+          setGeneratingSettlementLetter(false);
+        }
+      },
+      [
+        currentLoanBalance,
+        customer,
+        id,
+        loadDocuments,
+        loan,
+        safeLoanNumber,
+      ]
+    );
+
   const handleDownloadDocument =
     useCallback(
       async (document) => {
@@ -2782,59 +2106,6 @@ export default function LoanProfile() {
       },
       [getDocumentUrl]
     );
-
-  const handleViewAgreement =
-    () => {
-      if (!agreement?.id) return;
-
-      const agreementDocument =
-        documents.find(
-          (document) =>
-            document.agreement_id ===
-              agreement.id &&
-            String(
-              document.document_type ||
-                ""
-            )
-              .toLowerCase()
-              .includes(
-                "agreement"
-              )
-        );
-
-      if (agreementDocument) {
-        handleOpenDocument(
-          agreementDocument
-        );
-
-        return;
-      }
-
-      const fallbackDocument =
-        documents.find(
-          (document) =>
-            String(
-              document.document_type ||
-                ""
-            )
-              .toLowerCase()
-              .includes(
-                "signed loan agreement"
-              )
-        );
-
-      if (fallbackDocument) {
-        handleOpenDocument(
-          fallbackDocument
-        );
-
-        return;
-      }
-
-      window.alert(
-        "Agreement document is not available yet."
-      );
-    };
 
   if (loading) {
     return (
@@ -3079,11 +2350,7 @@ export default function LoanProfile() {
                           "anywhere",
                       }}
                     >
-                      {loan.customer
-                        ?.id_number ||
-                        customer?.id_number ||
-                        customer?.identity_number ||
-                        "-"}
+*************
                     </Typography>
                   </Box>
                 </Grid>
@@ -3351,43 +2618,12 @@ export default function LoanProfile() {
                     </Typography>
                   </Box>
                 </Grid>
-
-                <Grid
-                  item
-                  xs={12}
-                  sm={4}
-                  sx={{ minWidth: 0 }}
-                >
-                  <Box sx={{ minWidth: 0 }}>
-                    <Typography
-                      variant="caption"
-                      color="text.secondary"
-                      display="block"
-                    >
-                      Agreement
-                    </Typography>
-
-                    <Typography
-                      sx={{
-                        fontWeight: 700,
-                        overflowWrap:
-                          "anywhere",
-                      }}
-                    >
-                      {agreement
-                        ?.agreement_number ||
-                        "Not created"}
-                    </Typography>
-                  </Box>
-                </Grid>
               </Grid>
             </CardContent>
           </Card>
         </Grid>
 
-        {/* ===================================================
-            LOAN ACTIONS
-        ==================================================== */}
+        {/* LOAN ACTIONS */}
         <Grid
           item
           xs={12}
@@ -3412,7 +2648,6 @@ export default function LoanProfile() {
                 Loan Actions
               </Typography>
 
-              {/* PRIMARY DOCUMENT BUTTONS */}
               <Box
                 sx={{
                   display: "flex",
@@ -3422,396 +2657,103 @@ export default function LoanProfile() {
                   minWidth: 0,
                 }}
               >
+
                 <Button
-                  variant={
-                    selectedLoanDocument ===
-                    "statement"
-                      ? "contained"
-                      : "outlined"
-                  }
+                  variant="outlined"
                   startIcon={
                     <PictureAsPdf />
                   }
-                  onClick={() =>
-                    setSelectedLoanDocument(
-                      "statement"
-                    )
+                  onClick={
+                    handleOpenStatement
+                  }
+                  disabled={
+                    generatingStatement
                   }
                   sx={actionButtonSx}
                 >
-                  Statement
+                  {generatingStatement
+                    ? "Opening..."
+                    : "View Statement"}
                 </Button>
 
                 <Button
-                  variant={
-                    selectedLoanDocument ===
-                    "agreement"
-                      ? "contained"
-                      : "outlined"
-                  }
+                  variant="outlined"
                   startIcon={
-                    <Description />
+                    <Download />
                   }
-                  onClick={() =>
-                    setSelectedLoanDocument(
-                      "agreement"
-                    )
+                  onClick={
+                    handlePrintStatement
                   }
-                  disabled={!hasAgreement}
+                  disabled={
+                    generatingStatement
+                  }
                   sx={actionButtonSx}
                 >
-                  Agreement
+                  {generatingStatement
+                    ? "Generating..."
+                    : "Download Statement"}
                 </Button>
 
-                <Button
-                  variant={
-                    selectedLoanDocument ===
-                    "paid_up_letter"
-                      ? "contained"
-                      : "outlined"
-                  }
-                  startIcon={
-                    <ReceiptLong />
-                  }
-                  onClick={() =>
-                    setSelectedLoanDocument(
-                      "paid_up_letter"
-                    )
-                  }
-                  disabled={!isPaidUp}
-                  sx={actionButtonSx}
-                >
-                  Paid Up Letter
-                </Button>
+
+
+
 
                 <Button
-                  variant={
-                    selectedLoanDocument ===
-                    "settlement_letter"
-                      ? "contained"
-                      : "outlined"
-                  }
+                  variant="outlined"
                   startIcon={
                     <ReceiptLong />
                   }
-                  onClick={() =>
-                    setSelectedLoanDocument(
-                      "settlement_letter"
-                    )
+                  onClick={
+                    handlePaidUpLetter
+                  }
+                  disabled={
+                    !isPaidUp ||
+                    generatingPaidUpLetter
                   }
                   sx={actionButtonSx}
                 >
-                  Settlement Letter
+                  {generatingPaidUpLetter
+                    ? "Generating..."
+                    : "Paid-Up Letter"}
+                </Button>
+
+                <Button
+                  variant="outlined"
+                  startIcon={
+                    <PictureAsPdf />
+                  }
+                  onClick={handleSettlementLetter}
+                  disabled={
+                    currentLoanBalance <= 0 ||
+                    generatingSettlementLetter
+                  }
+                  sx={actionButtonSx}
+                >
+                  {generatingSettlementLetter
+                    ? "Generating..."
+                    : "Settlement Letter"}
+                </Button>
+
+                <Button
+                  variant="outlined"
+                  startIcon={
+                    <FolderOpen />
+                  }
+                  onClick={() =>
+                    setTab(2)
+                  }
+                  sx={actionButtonSx}
+                >
+                  Documents
                 </Button>
               </Box>
-
-              {/* DOCUMENT ACTIONS */}
-              {selectedLoanDocument && (
-                <>
-                  <Divider
-                    sx={{ my: 2.5 }}
-                  />
-
-                  <Typography
-                    variant="subtitle1"
-                    sx={{
-                      fontWeight: 800,
-                      mb: 1.5,
-                    }}
-                  >
-                    {selectedLoanDocument ===
-                    "statement"
-                      ? "Statement"
-                      : selectedLoanDocument ===
-                        "agreement"
-                      ? "Agreement"
-                      : selectedLoanDocument ===
-                        "paid_up_letter"
-                      ? "Paid Up Letter"
-                      : "Settlement Letter"}
-                  </Typography>
-
-                  <Stack
-                    direction={{
-                      xs: "column",
-                      sm: "row",
-                    }}
-                    spacing={1.5}
-                  >
-                    <Button
-                      variant="outlined"
-                      startIcon={
-                        <OpenInNew />
-                      }
-                      onClick={() =>
-                        handleLoanDocumentAction(
-                          selectedLoanDocument,
-                          "view"
-                        )
-                      }
-                      disabled={
-                        generatingStatement ||
-                        generatingPaidUpLetter ||
-                        generatingSettlementLetter
-                      }
-                      sx={
-                        actionButtonSx
-                      }
-                    >
-                      View
-                    </Button>
-
-                    <Button
-                      variant="outlined"
-                      startIcon={
-                        <Print />
-                      }
-                      onClick={() =>
-                        handleLoanDocumentAction(
-                          selectedLoanDocument,
-                          "print"
-                        )
-                      }
-                      disabled={
-                        generatingStatement ||
-                        generatingPaidUpLetter ||
-                        generatingSettlementLetter
-                      }
-                      sx={
-                        actionButtonSx
-                      }
-                    >
-                      Print
-                    </Button>
-
-                    <Button
-                      variant="outlined"
-                      startIcon={
-                        <Download />
-                      }
-                      onClick={() =>
-                        handleLoanDocumentAction(
-                          selectedLoanDocument,
-                          "download"
-                        )
-                      }
-                      disabled={
-                        generatingStatement ||
-                        generatingPaidUpLetter ||
-                        generatingSettlementLetter
-                      }
-                      sx={
-                        actionButtonSx
-                      }
-                    >
-                      Download
-                    </Button>
-                  </Stack>
-
-                  {selectedLoanDocument ===
-                    "agreement" &&
-                    isAgreementPending && (
-                      <Alert
-                        severity="warning"
-                        sx={{ mt: 2 }}
-                      >
-                        The agreement is
-                        still pending
-                        customer acceptance.
-                        The signed agreement
-                        will become available
-                        after it has been
-                        signed.
-                      </Alert>
-                    )}
-
-                  {selectedLoanDocument ===
-                    "agreement" &&
-                    isAgreementSigned && (
-                      <Alert
-                        severity="success"
-                        sx={{ mt: 2 }}
-                      >
-                        The signed agreement
-                        is available.
-                      </Alert>
-                    )}
-
-                  {selectedLoanDocument ===
-                    "paid_up_letter" &&
-                    !isPaidUp && (
-                      <Alert
-                        severity="info"
-                        sx={{ mt: 2 }}
-                      >
-                        The Paid Up Letter
-                        becomes available
-                        when the loan balance
-                        reaches R0.00.
-                      </Alert>
-                    )}
-                </>
-              )}
-
-              <Divider
-                sx={{ my: 2.5 }}
-              />
-
-              {/* AGREEMENT INFORMATION */}
-              <Box
-                sx={{
-                  display: "flex",
-                  flexWrap: "wrap",
-                  gap: 3,
-                  minWidth: 0,
-                }}
-              >
-                <Box
-                  sx={{ minWidth: 160 }}
-                >
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                  >
-                    Agreement
-                  </Typography>
-
-                  <Typography
-                    sx={{
-                      fontWeight: 700,
-                      overflowWrap:
-                        "anywhere",
-                    }}
-                  >
-                    {agreement
-                      ?.agreement_number ||
-                      "Not created"}
-                  </Typography>
-                </Box>
-
-                <Box
-                  sx={{ minWidth: 160 }}
-                >
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                  >
-                    Agreement Status
-                  </Typography>
-
-                  <Box>
-                    <Chip
-                      size="small"
-                      label={
-                        agreement?.status ||
-                        "Not available"
-                      }
-                      color={
-                        isAgreementSigned
-                          ? "success"
-                          : isAgreementPending
-                          ? "warning"
-                          : "default"
-                      }
-                      sx={{
-                        mt: 0.5,
-                        fontWeight: 700,
-                      }}
-                    />
-                  </Box>
-                </Box>
-
-                <Box
-                  sx={{ minWidth: 160 }}
-                >
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                  >
-                    Agreement Version
-                  </Typography>
-
-                  <Typography
-                    sx={{
-                      fontWeight: 700,
-                    }}
-                  >
-                    {agreement
-                      ?.agreement_version ||
-                      "-"}
-                  </Typography>
-                </Box>
-
-                {agreement?.signed_at && (
-                  <Box
-                    sx={{
-                      minWidth: 220,
-                    }}
-                  >
-                    <Typography
-                      variant="caption"
-                      color="text.secondary"
-                    >
-                      Signed
-                    </Typography>
-
-                    <Typography
-                      sx={{
-                        fontWeight: 700,
-                        overflowWrap:
-                          "anywhere",
-                      }}
-                    >
-                      {formatDateTime(
-                        agreement.signed_at
-                      )}
-                    </Typography>
-                  </Box>
-                )}
-              </Box>
-
-              {!hasAgreement && (
-                <Alert
-                  severity="info"
-                  sx={{ mt: 2 }}
-                >
-                  No loan agreement has
-                  been created for this
-                  loan yet.
-                </Alert>
-              )}
-
-              {hasAgreement &&
-                isAgreementPending && (
-                  <Alert
-                    severity="warning"
-                    sx={{ mt: 2 }}
-                  >
-                    Agreement is pending
-                    customer acceptance.
-                    The customer can sign
-                    it on this computer
-                    from the Agreement tab.
-                  </Alert>
-                )}
-
-              {hasAgreement &&
-                isAgreementSigned && (
-                  <Alert
-                    severity="success"
-                    sx={{ mt: 2 }}
-                  >
-                    This loan agreement
-                    has been signed.
-                  </Alert>
-                )}
 
               {!isPaidUp && (
                 <Alert
                   severity="info"
                   sx={{ mt: 2 }}
                 >
-                  The Paid Up Letter
+                  The Paid-Up Letter
                   remains unavailable
                   until the loan balance
                   reaches R0.00.
@@ -3825,7 +2767,7 @@ export default function LoanProfile() {
                 >
                   This loan has a zero
                   outstanding balance.
-                  The Paid Up Letter is
+                  The Paid-Up Letter is
                   available.
                 </Alert>
               )}
@@ -3870,11 +2812,7 @@ export default function LoanProfile() {
                 label="Statement"
               />
 
-              <Tab
-                icon={<Description />}
-                iconPosition="start"
-                label="Agreement"
-              />
+
 
               <Tab
                 icon={<FolderOpen />}
@@ -4125,11 +3063,8 @@ export default function LoanProfile() {
                       startIcon={
                         <OpenInNew />
                       }
-                      onClick={() =>
-                        handleLoanDocumentAction(
-                          "statement",
-                          "view"
-                        )
+                      onClick={
+                        handleOpenStatement
                       }
                       disabled={
                         generatingStatement
@@ -4147,11 +3082,8 @@ export default function LoanProfile() {
                       startIcon={
                         <Download />
                       }
-                      onClick={() =>
-                        handleLoanDocumentAction(
-                          "statement",
-                          "download"
-                        )
+                      onClick={
+                        handlePrintStatement
                       }
                       disabled={
                         generatingStatement
@@ -4536,257 +3468,8 @@ export default function LoanProfile() {
               </Box>
             )}
 
-            {/* AGREEMENT */}
+            {/* DOCUMENTS */}            {/* DOCUMENTS */}
             {tab === 2 && (
-              <Box sx={{ p: 2.5 }}>
-                <Typography
-                  variant="h6"
-                  sx={{
-                    fontWeight: 800,
-                    mb: 2,
-                  }}
-                >
-                  Loan Agreement
-                </Typography>
-
-                {!agreement ? (
-                  <Alert severity="info">
-                    No agreement has been
-                    created for this loan.
-                  </Alert>
-                ) : (
-                  <Card
-                    elevation={0}
-                    sx={{
-                      border: "1px solid",
-                      borderColor:
-                        "divider",
-                    }}
-                  >
-                    <CardContent>
-                      <Grid
-                        container
-                        spacing={2}
-                      >
-                        <Grid
-                          item
-                          xs={12}
-                          sm={6}
-                        >
-                          <Typography
-                            variant="caption"
-                            color="text.secondary"
-                          >
-                            Agreement Number
-                          </Typography>
-
-                          <Typography
-                            sx={{
-                              fontWeight: 800,
-                            }}
-                          >
-                            {agreement.agreement_number ||
-                              "-"}
-                          </Typography>
-                        </Grid>
-
-                        <Grid
-                          item
-                          xs={12}
-                          sm={6}
-                        >
-                          <Typography
-                            variant="caption"
-                            color="text.secondary"
-                          >
-                            Version
-                          </Typography>
-
-                          <Typography
-                            sx={{
-                              fontWeight: 800,
-                            }}
-                          >
-                            {agreement.agreement_version ||
-                              "-"}
-                          </Typography>
-                        </Grid>
-
-                        <Grid
-                          item
-                          xs={12}
-                          sm={6}
-                        >
-                          <Typography
-                            variant="caption"
-                            color="text.secondary"
-                          >
-                            Status
-                          </Typography>
-
-                          <Box
-                            sx={{ mt: 0.5 }}
-                          >
-                            <Chip
-                              label={
-                                agreement.status ||
-                                "Unknown"
-                              }
-                              color={
-                                isAgreementSigned
-                                  ? "success"
-                                  : isAgreementPending
-                                  ? "warning"
-                                  : "default"
-                              }
-                            />
-                          </Box>
-                        </Grid>
-
-                        <Grid
-                          item
-                          xs={12}
-                          sm={6}
-                        >
-                          <Typography
-                            variant="caption"
-                            color="text.secondary"
-                          >
-                            Generated
-                          </Typography>
-
-                          <Typography
-                            sx={{
-                              fontWeight: 700,
-                            }}
-                          >
-                            {formatDateTime(
-                              agreement.generated_at ||
-                                agreement.created_at
-                            )}
-                          </Typography>
-                        </Grid>
-
-                        {agreement.accepted_at && (
-                          <Grid
-                            item
-                            xs={12}
-                            sm={6}
-                          >
-                            <Typography
-                              variant="caption"
-                              color="text.secondary"
-                            >
-                              Accepted
-                            </Typography>
-
-                            <Typography
-                              sx={{
-                                fontWeight: 700,
-                              }}
-                            >
-                              {formatDateTime(
-                                agreement.accepted_at
-                              )}
-                            </Typography>
-                          </Grid>
-                        )}
-
-                        {agreement.signed_at && (
-                          <Grid
-                            item
-                            xs={12}
-                            sm={6}
-                          >
-                            <Typography
-                              variant="caption"
-                              color="text.secondary"
-                            >
-                              Signed
-                            </Typography>
-
-                            <Typography
-                              sx={{
-                                fontWeight: 700,
-                              }}
-                            >
-                              {formatDateTime(
-                                agreement.signed_at
-                              )}
-                            </Typography>
-                          </Grid>
-                        )}
-                      </Grid>
-
-                      <Divider
-                        sx={{
-                          my: 2.5,
-                        }}
-                      />
-
-                      <Stack
-                        direction={{
-                          xs: "column",
-                          sm: "row",
-                        }}
-                        spacing={1.5}
-                      >
-                        <Button
-                          variant="contained"
-                          startIcon={
-                            <Description />
-                          }
-                          onClick={() => {
-                            if (
-                              isAgreementPending &&
-                              agreement.id
-                            ) {
-                              navigate(
-                                `/sign-agreement/offline/${agreement.id}`
-                              );
-                            }
-                          }}
-                          disabled={
-                            !isAgreementPending
-                          }
-                          sx={{
-                            textTransform:
-                              "none",
-                            fontWeight: 700,
-                          }}
-                        >
-                          Sign Agreement on
-                          This Computer
-                        </Button>
-
-                        <Button
-                          variant="outlined"
-                          startIcon={
-                            <OpenInNew />
-                          }
-                          onClick={
-                            handleViewAgreement
-                          }
-                          disabled={
-                            !isAgreementSigned
-                          }
-                          sx={{
-                            textTransform:
-                              "none",
-                            fontWeight: 700,
-                          }}
-                        >
-                          View Signed Agreement
-                        </Button>
-                      </Stack>
-                    </CardContent>
-                  </Card>
-                )}
-              </Box>
-            )}
-
-            {/* DOCUMENTS */}
-            {tab === 3 && (
               <Box sx={{ p: 2.5 }}>
                 <Stack
                   direction={{
