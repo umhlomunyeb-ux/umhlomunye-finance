@@ -29,7 +29,7 @@ export async function getLoans() {
         last_name
       )
     `)
-    .or("is_deleted.eq.false,loan_status.eq.Void")
+    .eq("is_deleted", false)
     .order("created_at", {
       ascending: false,
     });
